@@ -27,7 +27,7 @@ Deno.serve(async req=>{
     if(slot==='forecast'){
       const [fc,report]=await Promise.all([weather(site,'forecast'),weather(site,'advisories').catch(()=>null)]);
       if(fc.date!==day||!fc.hours?.length)throw Error('wrong forecast day');
-      payload.fc={date:day,hours:fc.hours,source:fc.source,advisory:siteAdvisory(report,site.address)};
+      payload.fc={date:day,week:(fc.week||[]).filter(d=>d.date===day),hours:fc.hours,source:fc.source,advisory:siteAdvisory(report,site.address)};
       payload.svg=buildHealthPosterSvg(payload.fc,site,'auto','ko',{advisory:payload.fc.advisory});
     }else{
       const obs=await weather(site,'observations');

@@ -47,7 +47,7 @@ function dailyWeatherTips(model, day) {
 
 export function weatherAlertsHtml(alerts) {
   if (!alerts.length) return '';
-  return `<div class="wx-weather-alerts" aria-label="현장 설정 기준 경고">${alerts.map(a=>`<span class="wx-weather-alert" style="--alert-color:${a.color};--alert-background:${a.background}"><b>${a.label}</b><span>${a.threshold} · ${a.hours.map(h=>h+'시').join(', ')}</span></span>`).join('')}</div>`;
+  return `<div class="wx-weather-alerts" aria-label="현장 설정 기준 경고">${alerts.map(a=>`<span class="wx-weather-alert" style="--alert-color:${a.color};--alert-background:${a.background}"><b>${a.label}</b><span>${a.threshold} · ${a.daily ? '일 최저기온 기준' : a.hours.map(h=>h+'시').join(', ')}</span></span>`).join('')}</div>`;
 }
 
 function metricHtml(key, value) {
@@ -65,8 +65,8 @@ export function posterModel(fc, mode = 'auto') {
   const month = Number(date.slice(5,7));
   let season = mode;
   if (!['summer','transition','winter'].includes(season)) {
-    season = feels.some(v => v >= 31) ? 'summer' : feels.some(v => v <= 0) ? 'winter' :
-      month >= 6 && month <= 9 ? 'summer' : month >= 11 || month <= 2 ? 'winter' : 'transition';
+    season = month >= 11 || month <= 2 ? 'winter' : month >= 5 && month <= 9 ? 'summer' :
+      feels.some(v => v >= 31) ? 'summer' : feels.some(v => v <= 0) ? 'winter' : 'transition';
   }
   const themes = {
     summer: { title:'혹서기 건강관리', accent:'#b84b20', pale:'#fff0e6', note:'더위가 쌓이기 전에, 물 · 그늘 · 휴식', action:'시원한 물과 쉴 그늘부터 챙겨두세요.' },
@@ -74,12 +74,16 @@ export function posterModel(fc, mode = 'auto') {
     winter: { title:'동절기 건강관리', accent:'#245a91', pale:'#eaf2fb', note:'추위와 바람에 대비하는, 보온 · 따뜻한 휴식', action:'마른 장갑과 양말, 따뜻하게 쉴 곳부터 챙기세요.' },
   };
   const day = Math.floor(Date.parse(date+'T00:00:00Z') / 86400000);
+  // Open-Meteo daily minimum for the Korean calendar day, independent of chart hours.
+  const daily = fc.week?.find(d=>d.date===date)?.min;
   const model = {date,hours,season,...themes[season],
+    dayLow:finite(daily)?daily:null, minFeel:feels.length?Math.min(...feels):null,
     high:temps.length?Math.max(...temps):null, low:temps.length?Math.min(...temps):null,
     maxFeel:feels.length?Math.max(...feels):null, maxWind:winds.length?Math.max(...winds):null};
-  model.alerts = [['feel',model.maxFeel],['temp',model.low],['wind',model.maxWind]].flatMap(([key,value])=>{
+  const useDayLow = season==='winter' && finite(model.dayLow);
+  model.alerts = [['feel',model.maxFeel],['temp',useDayLow?model.dayLow:model.low],['wind',model.maxWind]].flatMap(([key,value])=>{
     const alert=metricAlert(key,value);
-    return alert ? [{...alert,value,hours:hours.filter(h=>(metricAlert(key,h[key])?.level||0)>=alert.level).map(h=>h.hour)}] : [];
+    return alert ? [{...alert,value,daily:key==='temp' && useDayLow,hours:hours.filter(h=>(metricAlert(key,h[key])?.level||0)>=alert.level).map(h=>h.hour)}] : [];
   });
   model.tips = dailyWeatherTips(model,day);
   return model;
@@ -145,6 +149,27 @@ export function wrapPosterAdvice(text,locale,size,width,measure) {
 
 export const A4_POSTER = Object.freeze({width:1260,height:1782,exportWidth:2520,exportHeight:3564});
 
+const winterCopy = {
+  ko:['일 최저기온','최저 체감온도','일 최저기온은 00~24시 기준 · 나머지 수치와 그래프는 06~19시 기준'],
+  zh:['全天最低气温','最低体感温度','最低气温为全天预报，其余数值和图表为 06–19 时预报'],
+  ru:['Минимум за сутки','Мин. по ощущениям','Минимум за сутки · остальные показатели и график за 06–19 ч'],
+  my:['နေ့စဉ် အနိမ့်ဆုံးအပူချိန်','အနိမ့်ဆုံး ခံစားရမှု','အနိမ့်ဆုံးအပူချိန် ၀၀–၂၄ နာရီ · အခြားတန်ဖိုးများ ၀၆–၁၉ နာရီ']
+};
+
+export function posterSummary(m,lang,notice) {
+  const l=posterLocale(lang);
+  const [daily,feelLow,period]=winterCopy[l.lang]||winterCopy.ko;
+  const wind=[notice.windLabel,riskMetric('wind',m.maxWind,' m/s'),metricAlert('wind',m.maxWind)?.color];
+  const high=[l.high,riskMetric('temp',m.high,'°C')];
+  const low=[l.low,riskMetric('temp',m.low,'°C'),metricAlert('temp',m.low)?.color];
+  const heat=[l.feelHigh,riskMetric('feel',m.maxFeel,'°C'),metricAlert('feel',m.maxFeel)?.color||m.accent];
+  if(m.season==='winter') return {period,items:[
+    [daily,riskMetric('temp',m.dayLow,'°C'),metricAlert('temp',m.dayLow)?.color||'#285caa'],
+    [feelLow,riskMetric('feel',m.minFeel,'°C')],wind,high
+  ]};
+  return {period:notice.period,items:m.season==='summer'?[heat,high,low,wind]:[wind,high,low,heat]};
+}
+
 export function buildHealthPosterSvg(fc, site = {}, mode='auto', lang='ko', options={}) {
   const l=posterLocale(lang);
   const measure=options.measureText||((text,size)=>Array.from(text).reduce((sum,c)=>sum+(c.charCodeAt(0)<256?.55:1),0)*size);
@@ -156,7 +181,6 @@ export function buildHealthPosterSvg(fc, site = {}, mode='auto', lang='ko', opti
   const accent=m.season==='winter'?'#285caa':m.season==='summer'?'#d94b25':m.accent;
   const dateTitle=posterDateTitle(m.date,l.lang);
   const dateLabel=posterDateLabel(m.date,l.lang);
-  const coldAlert=metricAlert('temp',m.low), heatAlert=metricAlert('feel',m.maxFeel), windAlert=metricAlert('wind',m.maxWind);
   const notice=posterNotice(options.advisory,l.lang);
   const active=Boolean(notice.title);
   const heading=l.lang==='ko'?'오늘의 현장 날씨':l.today;
@@ -166,12 +190,9 @@ export function buildHealthPosterSvg(fc, site = {}, mode='auto', lang='ko', opti
     <text x="98" y="331" fill="#864200" font-weight="700" font-size="${fit(notice.title,49,1060,700)}">${esc(notice.title)}</text>
     <text x="98" y="367" font-size="22" fill="#513d27">${esc(notice.time)}</text>
     <text x="98" y="408" font-size="${fit(notice.action,31,1060,650)}" font-weight="650" fill="#202224">${esc(notice.action)}</text>` : '';
-  const metrics=[
-    [notice.windLabel,riskMetric('wind',m.maxWind,' m/s'),windAlert?.color,72,310],
-    [l.high,riskMetric('temp',m.high,'°C'),null,408,232],
-    [l.low,riskMetric('temp',m.low,'°C'),coldAlert?.color,668,232],
-    [l.feelHigh,riskMetric('feel',m.maxFeel,'°C'),heatAlert?.color||accent,928,260]
-  ];
+  const {period,items}=posterSummary(m,l.lang,notice);
+  const columns=[[72,310],[408,232],[668,232],[928,260]];
+  const metrics=items.map((item,i)=>[item[0],item[1],item[2],...columns[i]]);
   const metricTop=active?538:376;
   const metricRow=metrics.map(([label,val,color,x,width],i)=>`
     ${i?`<line x1="${x-14}" x2="${x-14}" y1="${metricTop-27}" y2="${metricTop+73}" stroke="#dce0e2"/>`:''}
@@ -202,7 +223,7 @@ export function buildHealthPosterSvg(fc, site = {}, mode='auto', lang='ko', opti
   <text x="72" y="224" fill="#33383c" font-size="${fit(siteName,31,514,650)}" font-weight="650">${esc(siteName)}</text>
   <text x="604" y="224" fill="#626970" font-size="${fit(site.address||fc.address||'',22,584)}">${esc(site.address||fc.address||'')}</text>
   ${alertStrip}${banner}
-  <text x="72" y="${metricTop-47}" fill="#626970" font-size="20">${esc(notice.period)}</text>
+  <text x="72" y="${metricTop-47}" fill="#626970" font-size="${fit(period,20)}">${esc(period)}</text>
   ${metricRow}
   <g transform="translate(0,${active?0:-144})">
   <line x1="72" x2="1188" y1="636" y2="636" stroke="#dce0e2"/>

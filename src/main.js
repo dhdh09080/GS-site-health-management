@@ -14,7 +14,7 @@ import { loadPosterFont } from './lib/weather-poster-fonts.js';
 import { createHazardMap } from './lib/hazard-map.js';
 import { posterLocale, localizeAdvice, localizeAlert, posterDateTitle } from './lib/weather-poster-i18n.js';
 import { createWarningRenderer } from './lib/warning-print.js';
-import { weatherAlertsHtml, A4_POSTER, buildHealthPosterSvg, hourlyWeatherHtml, posterModel, kstDate, riskMetric } from './lib/weather-poster.js';
+import { weatherAlertsHtml, A4_POSTER, buildHealthPosterSvg, hourlyWeatherHtml, posterSummary, posterModel, kstDate } from './lib/weather-poster.js';
 import { observationHtml, loadWeatherAdvisories, loadWeatherDetail, loadWeatherObservations } from './lib/weather-detail.js';
 import { labelSafetySections } from './lib/warning-label.js';
 import {
@@ -9928,12 +9928,15 @@ async function renderWxSitePoster(fc) {
   wxPosterObjectUrl = URL.createObjectURL(new Blob([wxPosterSvg], {type:'image/svg+xml;charset=utf-8'}));
   const model = posterModel(fc, mode), l = posterLocale(lang);
   const notice = posterNotice(fc.advisory,lang);
+  const summary = posterSummary(model,lang,notice);
+  const tiles = summary.items.map(([label,value,color],i)=>
+    `<div><small>${escapeHtml(label)}</small><b style="color:${color||'inherit'};font-size:${i?1:1.4}rem">${escapeHtml(value)}</b></div>`).join('');
   const advisoryHtml = notice.title ? `<section class="wx-poster-alert"><small>${escapeHtml(notice.heading)}</small>
     <h4>${escapeHtml(notice.title)}</h4><small>${escapeHtml(notice.time)}</small><p>${escapeHtml(notice.action)}</p></section>` : '';
   const noticeNote = notice.note ? `<p class="wx-detail-note">${escapeHtml(notice.note)}</p>` : '';
   const tips = [...(notice.tip?[notice.tip]:[]),...localizeAdvice(model.tips,lang)].slice(0,3);
   document.getElementById('wxLatestPoster').innerHTML =
-    `<div class="wx-mobile-health" lang="${lang}" style="font-family:'${l.font}',sans-serif"><h3>${escapeHtml(site.name || l.site)}</h3><p>${escapeHtml(posterDateTitle(model.date,lang))}</p>${advisoryHtml}${noticeNote}${model.alerts.map(a=>localizeAlert(a,lang)).map(a=>`<p style="color:${a.color}">${escapeHtml(a.label)} · ${escapeHtml(a.threshold)}</p>`).join('')}<div class="wx-mobile-health-metrics"><div><small>${escapeHtml(notice.windLabel)}</small><b>${riskMetric('wind',model.maxWind,' m/s')}</b></div><div><small>${escapeHtml(l.high)} / ${escapeHtml(l.low)}</small><b>${riskMetric('temp',model.high,'°')} / ${riskMetric('temp',model.low,'°')}</b></div><div><small>${escapeHtml(l.feelHigh)}</small><b>${riskMetric('feel',model.maxFeel,'°C')}</b></div></div><h4>${escapeHtml(notice.tipsLabel)}</h4><ol>${tips.map(tip=>`<li>${escapeHtml(tip)}</li>`).join('')}</ol></div><a class="wx-poster-original" href="${wxPosterObjectUrl}" target="_blank" rel="noopener" aria-label="포스터 원본 크게 보기"><img class="wx-site-poster" src="${wxPosterObjectUrl}" alt="${escapeHtml(site.name || l.site)} · ${escapeHtml(posterDateTitle(model.date,lang))}" lang="${lang}"></a><p class="wx-detail-note"><a class="wx-poster-open-link" href="${wxPosterObjectUrl}" target="_blank" rel="noopener">포스터 원본 크게 보기 ↗</a> · PNG로 저장해 현장에 게시하거나 공유하세요.</p>`;
+    `<div class="wx-mobile-health" lang="${lang}" style="font-family:'${l.font}',sans-serif"><h3>${escapeHtml(site.name || l.site)}</h3><p>${escapeHtml(posterDateTitle(model.date,lang))}</p>${advisoryHtml}${noticeNote}${model.alerts.map(a=>localizeAlert(a,lang)).map(a=>`<p style="color:${a.color}">${escapeHtml(a.label)} · ${escapeHtml(a.threshold)}</p>`).join('')}<div class="wx-mobile-health-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tiles}</div><p class="wx-detail-note">${escapeHtml(summary.period)}</p><h4>${escapeHtml(notice.tipsLabel)}</h4><ol>${tips.map(tip=>`<li>${escapeHtml(tip)}</li>`).join('')}</ol></div><a class="wx-poster-original" href="${wxPosterObjectUrl}" target="_blank" rel="noopener" aria-label="포스터 원본 크게 보기"><img class="wx-site-poster" src="${wxPosterObjectUrl}" alt="${escapeHtml(site.name || l.site)} · ${escapeHtml(posterDateTitle(model.date,lang))}" lang="${lang}"></a><p class="wx-detail-note"><a class="wx-poster-open-link" href="${wxPosterObjectUrl}" target="_blank" rel="noopener">포스터 원본 크게 보기 ↗</a> · PNG로 저장해 현장에 게시하거나 공유하세요.</p>`;
   document.getElementById('wxDownloadPosterBtn').style.display = 'inline-flex';
 }
 window.setWxPosterLanguage = async function(lang) {
