@@ -1,3 +1,4 @@
+import { usesSitePoster, drawSitePoster } from './site-poster.js';
 import { posterNotice } from './poster-advisories.js';
 import { TIPS, WEATHER_TIPS, EXTRA_TIPS } from './weather-advice.js';
 import { posterLocale, localizeAdvice, localizeAlert, posterDateTitle, posterDateLabel, localizedHour } from './weather-poster-i18n.js';
@@ -178,6 +179,10 @@ export function buildHealthPosterSvg(fc, site = {}, mode='auto', lang='ko', opti
   const siteName=String(site.name||l.site);
 
   const m=posterModel(fc,mode);
+  if(usesSitePoster(site,m)){
+    const advisory=options.advisory??fc.advisory;
+    return drawSitePoster(m,site,l,{...options,advisory},posterNotice(advisory,l.lang),posterDateLabel(m.date,l.lang));
+  }
   const accent=m.season==='winter'?'#285caa':m.season==='summer'?'#d94b25':m.accent;
   const dateTitle=posterDateTitle(m.date,l.lang);
   const dateLabel=posterDateLabel(m.date,l.lang);

@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sitePlan,ranges} from '../src/lib/site-poster.js';
+import {posterModel,buildHealthPosterSvg} from '../src/lib/weather-poster.js';
+const site={id:'254e8bbe-b673-4438-b5f7-cae7a22db492',name:'성동자이리버뷰(서울)'};
+const forecast=(hot,values,alert)=>({
+ date:hot?'2026-07-20':'2026-12-28',week:[{date:'2026-12-28',min:-17}],
+ hours:values.map((v,i)=>({hour:6+i,temp:hot?v-2:v,feel:hot?v:v-4,humidity:68,wind:2,code:i===3||i===4?(hot?61:71):i<8?3:0})),
+ advisory:alert?{state:'active',area:'서울 성동구',labels:[alert],issuedAt:'2026-12-28T03:00:00+09:00'}:{state:'unmatched'}
+});
+test('winter uses work-hour air temperatures and actual bulletin, not overnight low',()=>{
+ const f=forecast(false,[-14,-15,-16,-12,-9,-8,-7,-6,-5,-3,-4,-5,-6,-8],'한파경보');
+ let svg=buildHealthPosterSvg(f,site);
+ assert.match(svg,/7~8시.*모든 작업/);assert.match(svg,/9~10시 눈/);
+ assert.match(svg,/−17°C/);
+ f.advisory.labels=['한파주의보'];svg=buildHealthPosterSvg(f,site);
+ assert.match(svg,/6~9시.*옥외작업/);assert.match(svg,/시간당 15분 휴식/);
+ f.advisory={state:'unmatched'};svg=buildHealthPosterSvg(f,site);
+ assert.match(svg,/>현장 예보</);assert.doesNotMatch(svg,/모든 작업이 중지/);
+ const warm=forecast(false,Array(14).fill(-3),'한파경보');
+ assert.match(buildHealthPosterSvg(warm,site),/기준에 이르는 시간 없음/);
+});
+test('summer preserves disconnected periods and measured thresholds',()=>{
+ assert.equal(ranges([6,7,9,11,12]),'6~7, 9, 11~12');
+ const f=forecast(true,[30,31,34,35,37.9,38,39,37,38,35,31,30,28,27],'폭염경보');
+ assert.deepEqual(sitePlan(posterModel(f),f.advisory).levels.slice(0,7),[0,1,1,2,2,3,3]);
+ const svg=buildHealthPosterSvg(f,site);
+ assert.match(svg,/11~12, 14시/);assert.match(svg,/9~10시 비/);
+ assert.match(svg,/예보는 참고자료이며, 시간대별로 달라질 수 있습니다/);
+ assert.doesNotMatch(buildHealthPosterSvg(f,{name:'other'}),/전면 작업 중지/);
+});
+test('no invented hours, missing codes, zero range, XML escaping and archive parity',()=>{
+ for(const lang of ['ko','zh','ru','my']){
+  const f=forecast(false,[-16,null,-16],'한파경보');
+  f.hours.forEach(h=>delete h.code);
+  const input={...site,name:'<A & B>'};
+  const svg=buildHealthPosterSvg(f,input,'auto',lang);
+  assert.doesNotMatch(svg,/NaN|undefined|Infinity|<A & B>/);
+  assert.match(svg,/&lt;A &amp; B&gt;/);
+  assert.equal(svg,buildHealthPosterSvg(JSON.parse(JSON.stringify(f)),input,'auto',lang,{advisory:f.advisory}));
+ }
+});
+test('cold advisory and warning have different indoor actions and time windows',()=>{
+ const f=forecast(false,[-12,-15,-16,-13,-11],'한파경보');
+ const svg=buildHealthPosterSvg(f,site);
+ assert.match(svg,/옥외작업 · 6~9시 작업 중지 예상/);
+ assert.match(svg,/옥내작업 · 7~8시 작업 중지 예상/);
+ f.advisory.labels=['한파주의보'];
+ assert.match(buildHealthPosterSvg(f,site),/보온조치 후 작업 가능/);
+});
+test('forecast labels do not create official bulletins',()=>{
+ const f=forecast(true,[30,34,34.5,35,38]);
+ const svg=buildHealthPosterSvg(f,site);
+ assert.doesNotMatch(svg,/폭염경보/);
+ assert.match(svg,/10시.*모든 작업/);
+ assert.match(svg,/관리자에게 기준 확인/);
+});

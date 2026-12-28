@@ -23,7 +23,7 @@ Deno.serve(async req=>{
   const existing=await read(db.from('weather_archive').select('workspace_id').eq('day',day).eq('slot',slot));
   const missing=sites.filter(s=>s.latitude&&s.longitude&&s.address&&!existing.some(r=>r.workspace_id===s.id));
   const results=await Promise.allSettled(missing.map(async site=>{
-    const payload={name:site.name,address:site.address};
+    const payload={id:site.id,name:site.name,address:site.address};
     if(slot==='forecast'){
       const [fc,report]=await Promise.all([weather(site,'forecast'),weather(site,'advisories').catch(()=>null)]);
       if(fc.date!==day||!fc.hours?.length)throw Error('wrong forecast day');

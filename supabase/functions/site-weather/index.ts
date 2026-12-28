@@ -89,7 +89,7 @@ async function forecast(latitude: number, longitude: number) {
   const url = new URL('https://api.open-meteo.com/v1/forecast');
   url.searchParams.set('latitude', String(latitude));
   url.searchParams.set('longitude', String(longitude));
-  url.searchParams.set('hourly', 'apparent_temperature,temperature_2m,relative_humidity_2m,wind_speed_10m');
+  url.searchParams.set('hourly', 'apparent_temperature,temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code');
   url.searchParams.set('timezone', 'Asia/Seoul');
   url.searchParams.set('wind_speed_unit', 'ms');
   url.searchParams.set('forecast_days', '7');
@@ -107,6 +107,7 @@ async function forecast(latitude: number, longitude: number) {
   const hours = time.map((value, index) => ({
     date: value.slice(0, 10),
     hour: Number(value.slice(11, 13)),
+    code: numeric(data?.hourly?.weather_code?.[index]),
     feel: numeric(apparent[index]),
     temp: numeric(temperature[index]),
     humidity: numeric(humidity[index]),

@@ -14,6 +14,7 @@ import { loadPosterFont } from './lib/weather-poster-fonts.js';
 import { createHazardMap } from './lib/hazard-map.js';
 import { posterLocale, localizeAdvice, localizeAlert, posterDateTitle } from './lib/weather-poster-i18n.js';
 import { createWarningRenderer } from './lib/warning-print.js';
+import { usesSitePoster } from './lib/site-poster.js';
 import { weatherAlertsHtml, A4_POSTER, buildHealthPosterSvg, hourlyWeatherHtml, posterSummary, posterModel, kstDate } from './lib/weather-poster.js';
 import { observationHtml, loadWeatherAdvisories, loadWeatherDetail, loadWeatherObservations } from './lib/weather-detail.js';
 import { labelSafetySections } from './lib/warning-label.js';
@@ -9927,6 +9928,7 @@ async function renderWxSitePoster(fc) {
   if (wxPosterObjectUrl) URL.revokeObjectURL(wxPosterObjectUrl);
   wxPosterObjectUrl = URL.createObjectURL(new Blob([wxPosterSvg], {type:'image/svg+xml;charset=utf-8'}));
   const model = posterModel(fc, mode), l = posterLocale(lang);
+  const illustrated = usesSitePoster(site,model);
   const notice = posterNotice(fc.advisory,lang);
   const summary = posterSummary(model,lang,notice);
   const tiles = summary.items.map(([label,value,color],i)=>
@@ -9936,7 +9938,7 @@ async function renderWxSitePoster(fc) {
   const noticeNote = notice.note ? `<p class="wx-detail-note">${escapeHtml(notice.note)}</p>` : '';
   const tips = [...(notice.tip?[notice.tip]:[]),...localizeAdvice(model.tips,lang)].slice(0,3);
   document.getElementById('wxLatestPoster').innerHTML =
-    `<div class="wx-mobile-health" lang="${lang}" style="font-family:'${l.font}',sans-serif"><h3>${escapeHtml(site.name || l.site)}</h3><p>${escapeHtml(posterDateTitle(model.date,lang))}</p>${advisoryHtml}${noticeNote}${model.alerts.map(a=>localizeAlert(a,lang)).map(a=>`<p style="color:${a.color}">${escapeHtml(a.label)} · ${escapeHtml(a.threshold)}</p>`).join('')}<div class="wx-mobile-health-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tiles}</div><p class="wx-detail-note">${escapeHtml(summary.period)}</p><h4>${escapeHtml(notice.tipsLabel)}</h4><ol>${tips.map(tip=>`<li>${escapeHtml(tip)}</li>`).join('')}</ol></div><a class="wx-poster-original" href="${wxPosterObjectUrl}" target="_blank" rel="noopener" aria-label="포스터 원본 크게 보기"><img class="wx-site-poster" src="${wxPosterObjectUrl}" alt="${escapeHtml(site.name || l.site)} · ${escapeHtml(posterDateTitle(model.date,lang))}" lang="${lang}"></a><p class="wx-detail-note"><a class="wx-poster-open-link" href="${wxPosterObjectUrl}" target="_blank" rel="noopener">포스터 원본 크게 보기 ↗</a> · PNG로 저장해 현장에 게시하거나 공유하세요.</p>`;
+    `<div class="wx-mobile-health" ${illustrated?'hidden':''} lang="${lang}" style="${illustrated?'display:none!important;':''}font-family:'${l.font}',sans-serif"><h3>${escapeHtml(site.name || l.site)}</h3><p>${escapeHtml(posterDateTitle(model.date,lang))}</p>${advisoryHtml}${noticeNote}${model.alerts.map(a=>localizeAlert(a,lang)).map(a=>`<p style="color:${a.color}">${escapeHtml(a.label)} · ${escapeHtml(a.threshold)}</p>`).join('')}<div class="wx-mobile-health-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tiles}</div><p class="wx-detail-note">${escapeHtml(summary.period)}</p><h4>${escapeHtml(notice.tipsLabel)}</h4><ol>${tips.map(tip=>`<li>${escapeHtml(tip)}</li>`).join('')}</ol></div><a class="wx-poster-original" ${illustrated?'style="display:block!important"':''} href="${wxPosterObjectUrl}" target="_blank" rel="noopener" aria-label="포스터 원본 크게 보기"><img class="wx-site-poster" ${illustrated?'style="display:block!important;width:100%;height:auto;max-height:none"':''} src="${wxPosterObjectUrl}" alt="${escapeHtml(site.name || l.site)} · ${escapeHtml(posterDateTitle(model.date,lang))}" lang="${lang}"></a><p class="wx-detail-note"><a class="wx-poster-open-link" href="${wxPosterObjectUrl}" target="_blank" rel="noopener">포스터 원본 크게 보기 ↗</a> · PNG로 저장해 현장에 게시하거나 공유하세요.</p>`;
   document.getElementById('wxDownloadPosterBtn').style.display = 'inline-flex';
 }
 window.setWxPosterLanguage = async function(lang) {
