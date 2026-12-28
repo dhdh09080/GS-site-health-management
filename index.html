@@ -1155,7 +1155,7 @@
 
 <div style="margin-top: 14px">
 <div class="dash-section-header">
-<div class="dash-section-title">포스터 아카이브</div>
+<div class="dash-section-title">현장별 보관함</div>
 <div style="display: flex; gap: 6px">
 <button class="btn btn-primary btn-sm" id="wxTabForecast" onclick="wxSetTab('forecast')">
                         예보 포스터
@@ -1166,9 +1166,11 @@
 </div>
 </div>
 <div class="form-note" style="margin-bottom: 10px">
-                    이전 공용 포스터를 확인할 수 있습니다. 오늘의 계절별 건강 안내는 건강관리 포스터 탭에서 확인하세요.
-                    클릭하면 원본이 열립니다 — 길게 눌러 카톡으로 공유하세요.
+                    매일 예보 06:00 · 실황 09:45, 14:45 (한국시간)<br>
+                    저장 당시의 자료입니다. 이후 예보와 특보는 달라질 수 있습니다.
                   </div>
+<label class="form-note" id="wxLegacyLabel" hidden><input type="checkbox" id="wxLegacy" onchange="wxSetTab()"> 이전 자료 보기 · 성동자이리버뷰 공용 이미지</label>
+<div class="form-note" id="wxArchiveNote" aria-live="polite"></div>
 <div class="wx-grid" id="wxPosterGrid">
 <div class="mp-empty">불러오는 중...</div>
 </div>

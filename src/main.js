@@ -15,7 +15,7 @@ import { createHazardMap } from './lib/hazard-map.js';
 import { posterLocale, localizeAdvice, localizeAlert, posterDateTitle } from './lib/weather-poster-i18n.js';
 import { createWarningRenderer } from './lib/warning-print.js';
 import { weatherAlertsHtml, A4_POSTER, buildHealthPosterSvg, hourlyWeatherHtml, posterModel, kstDate, riskMetric } from './lib/weather-poster.js';
-import { loadWeatherAdvisories, loadWeatherDetail, loadWeatherObservations } from './lib/weather-detail.js';
+import { observationHtml, loadWeatherAdvisories, loadWeatherDetail, loadWeatherObservations } from './lib/weather-detail.js';
 import { labelSafetySections } from './lib/warning-label.js';
 import {
   supabase,
@@ -1051,6 +1051,7 @@ function resetWorkspaceScopedState() {
   wxViewLoaded.clear();
   ++wxPageRequest;
   ++wxPosterRenderRequest;
+  clearWxArchive();
   wxPosterCache = {};
   wxPosterSvg = '';
   if (wxPosterObjectUrl) URL.revokeObjectURL(wxPosterObjectUrl);
@@ -10059,6 +10060,7 @@ window.loadWeatherPage = async function (force) {
     wxViewLoaded.clear();
     wxForecast = null;
     wxForecastPending = null;
+    clearWxArchive();
     wxPosterCache = {};
     wxPosterSvg = '';
     document.getElementById('wxDownloadPosterBtn').style.display = 'none';
@@ -10066,7 +10068,7 @@ window.loadWeatherPage = async function (force) {
   const ready = renderWxSiteSummary();
   const view = wxWeatherView;
   const posterDue = view === 'poster' && wxForecast && Date.now() >= wxForecast.advisoryRefreshAt;
-  if (wxViewLoaded.has(view) && !posterDue) return;
+  if (view !== 'archive' && wxViewLoaded.has(view) && !posterDue) return;
   if (posterDue) {
     wxForecastPending = null;
     wxForecast = null;
@@ -10126,14 +10128,79 @@ function refreshWeatherDate() {
 setInterval(refreshWeatherDate, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshWeatherDate(); });
 
+const legacySite = '254e8bbe-b673-4438-b5f7-cae7a22db492';
+let archiveRequest = 0;
+const archiveUrls = new Set();
+function clearWxArchive(reset = true) {
+  ++archiveRequest;
+  archiveUrls.forEach(url => URL.revokeObjectURL(url));
+  archiveUrls.clear();
+  document.getElementById('wxPosterGrid')?.replaceChildren();
+  document.getElementById('wxArchiveNote')?.replaceChildren();
+  if (reset && document.getElementById('wxLegacy')) document.getElementById('wxLegacy').checked = false;
+}
+
 async function loadWxPosters() {
+  clearWxArchive(false);
+  const request = archiveRequest, id = currentWS?.id, kind = wxTab;
+  const current = () => request === archiveRequest && id === currentWS?.id;
   const grid = document.getElementById('wxPosterGrid');
-  document.getElementById('wxTabForecast').className =
-    'btn btn-sm ' + (wxTab === 'forecast' ? 'btn-primary' : 'btn-secondary');
-  document.getElementById('wxTabDaily').className =
-    'btn btn-sm ' + (wxTab === 'daily' ? 'btn-primary' : 'btn-secondary');
+  const note = document.getElementById('wxArchiveNote');
+  const legacy = id === legacySite && document.getElementById('wxLegacy').checked;
+  document.getElementById('wxLegacyLabel').hidden = id !== legacySite;
+  for (const [key,tab] of [['Forecast','forecast'],['Daily','daily']]) {
+    const btn = document.getElementById('wxTab'+key);
+    btn.className = 'btn btn-sm '+(kind===tab?'btn-primary':'btn-secondary');
+    btn.setAttribute('aria-pressed', String(kind===tab));
+  }
+  grid.textContent = '불러오는 중…';
   try {
-    const list = (await fetchWxPosterList(wxTab)).slice(0, 30);
+    if (legacy) {
+      note.textContent = '이전 공용 자료 · 기존 양식과 파일명 기준 시각입니다.';
+      const list = (await fetchWxPosterList(kind)).slice(0,30);
+      if (!current()) return;
+      renderLegacyPosters(grid,list);
+      return;
+    }
+    if (!id || getDevPreviewPage()) { grid.textContent='현장 로그인 후 확인할 수 있습니다.'; return; }
+    const daily = kind === 'daily';
+    const {data:rows,error} = await supabase.from('weather_archive')
+      .select('captured_at,payload').eq('workspace_id',id)
+      .in('slot',daily ? ['am','pm'] : ['forecast']).order('captured_at',{ascending:false}).limit(30);
+    if (!current()) return;
+    if (error) throw Error('현장 자료를 불러오지 못했습니다. 다시 시도해주세요.');
+    grid.replaceChildren();
+    if (!rows.length) { grid.textContent='아직 저장된 자료가 없습니다.'; return; }
+    const lang = wxPosterLanguage;
+    const font = !daily && lang!=='ko' ? await loadPosterFont(lang) : null;
+    if (!current()) return;
+    note.textContent = daily ? '실황 · 펼치면 관측 시각과 수치를 볼 수 있습니다.' : '예보 · 자동 주제 · 건강관리 포스터 탭에서 언어를 선택할 수 있습니다.';
+    for (const {captured_at,payload} of rows) {
+      const stamp = new Date(Date.parse(captured_at)+9*3600000).toISOString().slice(0,16).replace('T',' ');
+      if (daily) {
+        const item = document.createElement('details');
+        item.style.gridColumn='1 / -1';
+        item.innerHTML='<summary style="cursor:pointer;padding:12px">'+stamp+' 실황 저장</summary>'+observationHtml(payload.obs);
+        grid.append(item);
+        continue;
+      }
+      const svg = lang==='ko' ? payload.svg : buildHealthPosterSvg(payload.fc,payload,'auto',lang,{...font,advisory:payload.fc.advisory});
+      const url = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+      archiveUrls.add(url);
+      const link = document.createElement('a');
+      link.className='wx-poster';
+      link.href=url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.innerHTML='<img loading="lazy" alt="건강관리 포스터"><div class="wx-poster-label">'+stamp+' 저장</div>';
+      link.firstElementChild.src=url;
+      grid.append(link);
+    }
+  } catch (e) {
+    if (current()) grid.textContent = e.message;
+  }
+}
+function renderLegacyPosters(grid,list) {
     if (!list.length) {
       grid.innerHTML = '<div class="mp-empty">포스터가 없습니다</div>';
       return;
@@ -10152,12 +10219,10 @@ async function loadWxPosters() {
       </a>`;
       })
       .join('');
-  } catch (e) {
-    grid.innerHTML = `<div class="mp-empty">${escapeHtml(e.message)}</div>`;
-  }
+
 }
 window.wxSetTab = function (t) {
-  wxTab = t;
+  if (t==='daily' || t==='forecast') wxTab=t;
   loadWxPosters();
 };
 

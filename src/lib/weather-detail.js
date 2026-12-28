@@ -104,13 +104,7 @@ export async function loadWeatherObservations({ workspace, invoke, preview }) {
     ]} : (await invoke('site-weather', {action:'observations', latitude:workspace.latitude, longitude:workspace.longitude})).result;
     if (token !== observationRequest) return;
     if (!result || !Array.isArray(result.observations)) throw new Error('관측자료를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
-    root.innerHTML = (result.warnings || []).map(w => `<p class="wx-detail-note">${escape(w)}</p>`).join('') +
-      `<div class="wx-observation-grid">${result.observations.map(o => `<article class="wx-observation-card"><div class="wx-observation-heading"><h3>${escape(o.source)}</h3><span>${o.stale ? '지연된 관측자료' : '관측자료'}</span></div><p class="wx-detail-note">${escape(o.station.name)} · 현장에서 ${value(o.station.distanceKm,' km')}<br>관측 ${escape(new Date(o.observedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))} (한국 시간)</p>${o.stale ? '<p class="wx-observation-stale">최신 자료 수신이 지연되고 있습니다. 아래 수치는 현재 상태와 다를 수 있습니다.</p>' : ''}<dl class="wx-observation-values">${[
-        ['기온',value(o.temp,'°C')],['상대습도',value(o.humidity,'%')],['풍속',value(o.wind,' m/s')],
-        [o.source.includes('AWS') ? '최대 순간풍속' : '돌풍속',value(o.gust,' m/s')],['풍향',value(o.direction,'°')],
-        ['최근 60분 강수량',value(o.rain60m,' mm')],['일 누적 강수량',value(o.rainDay,' mm')],
-      ].map(([k,v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></article>`).join('')}</div>` +
-      observationSummary(result);
+    root.innerHTML = observationHtml(result);
   } catch (e) {
     if (token !== observationRequest) return;
     root.innerHTML = `<div class="wx-detail-message" role="alert">${escape(e.message)}<br><button type="button" class="btn btn-outline btn-sm" onclick="loadWeatherPage(true)">다시 시도</button></div>`;
@@ -139,4 +133,14 @@ export async function loadWeatherAdvisories({ invoke, preview }) {
     root.innerHTML = `<div class="wx-detail-message" role="alert">특보 조회 실패 · ${escape(error.message)}
       <button type="button" class="btn btn-outline" onclick="loadWeatherPage(true)">다시 조회</button></div>`;
   }
+}
+
+export function observationHtml(result) {
+  return (result.warnings || []).map(w => `<p class="wx-detail-note">${escape(w)}</p>`).join('') +
+      `<div class="wx-observation-grid">${result.observations.map(o => `<article class="wx-observation-card"><div class="wx-observation-heading"><h3>${escape(o.source)}</h3><span>${o.stale ? '지연된 관측자료' : '관측자료'}</span></div><p class="wx-detail-note">${escape(o.station.name)} · 현장에서 ${value(o.station.distanceKm,' km')}<br>관측 ${escape(new Date(o.observedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))} (한국 시간)</p>${o.stale ? '<p class="wx-observation-stale">최신 자료 수신이 지연되고 있습니다. 아래 수치는 현재 상태와 다를 수 있습니다.</p>' : ''}<dl class="wx-observation-values">${[
+        ['기온',value(o.temp,'°C')],['상대습도',value(o.humidity,'%')],['풍속',value(o.wind,' m/s')],
+        [o.source.includes('AWS') ? '최대 순간풍속' : '돌풍속',value(o.gust,' m/s')],['풍향',value(o.direction,'°')],
+        ['최근 60분 강수량',value(o.rain60m,' mm')],['일 누적 강수량',value(o.rainDay,' mm')],
+      ].map(([k,v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></article>`).join('')}</div>` +
+      observationSummary(result);
 }
