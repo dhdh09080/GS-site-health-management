@@ -18,7 +18,7 @@ test('winter uses work-hour air temperatures and actual bulletin, not overnight 
  f.advisory={state:'unmatched'};svg=buildHealthPosterSvg(f,site);
  assert.match(svg,/>현장 예보</);assert.doesNotMatch(svg,/모든 작업이 중지/);
  const warm=forecast(false,Array(14).fill(-3),'한파경보');
- assert.match(buildHealthPosterSvg(warm,site),/기준에 이르는 시간 없음/);
+ assert.match(buildHealthPosterSvg(warm,site),/오늘 챙길 세 가지/);
 });
 test('summer preserves disconnected periods and measured thresholds',()=>{
  assert.equal(ranges([6,7,9,11,12]),'6~7, 9, 11~12');
@@ -54,4 +54,25 @@ test('forecast labels do not create official bulletins',()=>{
  assert.doesNotMatch(svg,/폭염경보/);
  assert.match(svg,/10시.*모든 작업/);
  assert.match(svg,/관리자에게 기준 확인/);
+});
+test('ordinary days and rest-only hours omit all stop instructions',()=>{
+ for(const f of [
+   forecast(false,[-0.5,-1.3,-1.5,-1.3,-1,-0.6,0.4,1.3,2.5,3.2,3.2,2.7,1.9,1.3]),
+   forecast(false,Array(14).fill(-2),'한파주의보'),
+   forecast(true,Array(14).fill(30)),
+   forecast(true,Array(14).fill(33),'폭염주의보')
+ ]){
+  const svg=buildHealthPosterSvg(f,site);
+  assert.match(svg,/오늘 챙길 세 가지/);
+  assert.doesNotMatch(svg,/작업 중지|전면 중지|#8A2838|작업·휴식 기준/);
+  if(f.advisory.labels?.includes('폭염주의보'))assert.match(svg,/시간당 강제휴식 10분 이상/);
+  if(f.advisory.labels?.includes('한파주의보'))assert.match(svg,/시간당 15분 휴식/);
+  for(const lang of ['zh','my','ru']) assert.doesNotMatch(buildHealthPosterSvg(f,site,'auto',lang),/#8A2838|undefined/);
+ }
+});
+test('only affected areas get stop symbols',()=>{
+ for(const [hot,temp,alert,count] of [[false,-13,'한파경보',1],[false,-15,'한파경보',2],[true,35,'폭염경보',1],[true,38,'폭염경보',2],[false,-12,null,0]]){
+   const svg=buildHealthPosterSvg(forecast(hot,Array(14).fill(temp),alert),site);
+   assert.equal((svg.match(/M-7 -17H7/g)||[]).length,count);
+ }
 });

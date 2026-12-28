@@ -1,3 +1,9 @@
+import {TIPS} from './weather-advice.js';
+import {localizeAdvice} from './weather-poster-i18n.js';
+
+const checklistTitles={
+ ko:'오늘 챙길 세 가지',zh:'今天要记住的三件事',ru:'Три совета на сегодня',my:'ယနေ့ သတိပြုရန် ၃ ချက်'
+};
 // This workspace's work/rest rules must not be applied to other employers.
 const workspace='254e8bbe-b673-4438-b5f7-cae7a22db492';
 export function usesSitePoster(site,model){
@@ -91,7 +97,15 @@ export function drawSitePoster(m,site,l,options,notice,dateLabel){
    icons.every(k=>k===sky)?weatherText(sky):w[59];
  const wind=labels.some(x=>/^(강풍|태풍)/.test(x));
  const advisoryText=labels.length?labels.map(x=>ko?x:({'한파주의보':w[38],'한파경보':w[39],'폭염주의보':{zh:'高温注意报',ru:'Жара I',my:'အပူသတိပေးချက်'}[l.lang],'폭염경보':{zh:'高温警报',ru:'Жара II',my:'အပူသတိပေးအဆင့်မြင့်'}[l.lang]})[x]||x).join(' · '):notice.note?w[9]:w[8];
- const forecast=peak?period+(!hot&&!cold?w[42]:w[21+peak]):levels.includes(-2)?w[49]:values.some(v=>!finite(v))?w[26]:hot?w[46]:w[25];
+ // Show a stop instruction only for the work area and hours that qualify.
+ const showStops=peak>=2 && (hot || cold!==0);
+ const indoorStop=showStops && peak===3;
+ const uncertain=levels.includes(-2);
+ const missing=values.some(v=>!finite(v));
+ const forecast=peak?period+(!hot&&!cold?w[42]:w[21+peak]):
+   uncertain?w[49]:missing?w[26]:wind?notice.tip||w[53]:caption;
+ const extra=[notice.note,wind&&peak?w[53]:'',missing&&peak?w[26]:'',
+   uncertain?(ko?'34°C 초과 35°C 미만은 관리자에게 기준 확인':w[26]):''].filter(Boolean).join(' · ');
  const measure=options.measureText||((v,size)=>Array.from(v).reduce((a,c)=>a+(c.charCodeAt(0)<256?.61:1),0)*size);
  const font=ko?"Pretendard, 'Noto Sans CJK KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif":"'"+l.font+"', sans-serif";
  let s='<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="1782" viewBox="0 0 840 1188" lang="'+l.lang+'" font-family="'+font+'"><style>'+(options.fontCss||'')+'</style><title>'+escapeXml(site.name+' · '+dateLabel+' · '+forecast)+'</title>';
@@ -152,52 +166,70 @@ if(precip.length)for(let j=0;j<46;j++){let x=445+j*113%390,y=182+j*67%153;if(sky
  t(106,labels.length?453:465,35,advisoryText,fc,850,'start',218);
  if(labels.length)t(106,480,16,notice.time,fc,600,'start',215);
  t(797,463,26,forecast,fc,750,'end',455);
- t(42,546,26,w[10],ink,800,'start',285);
- t(797,545,21,!hot&&!cold?w[48]:w[hot?11:12],gray,600,'end',447);
- const red='#8A2838';
- const above=n=>n+'°C '+w[50], below=n=>'−'+n+'°C '+w[51];
- const mid=ko?'35°C 이상 38°C 미만':'35°C ≤ T < 38°C';
- const low='31~34°C';
- const rest=[low+'   '+w[35],mid+'   '+w[36],above(38)+'   '+w[37]];
- const focus=Math.max(1,peak);
- for(let j=0;j<2;j++){
-   const y=566+j*96;
-   const stop=hot?(focus===3||focus===2&&!j):(!j||cold!==1);
-   const label=hot?(focus===1?low:focus===3?above(38):j?mid:above(35)):
-     !j?(cold?'':w[40]+' · ')+below(12):cold===2?below(15):cold===1?w[20]:w[39]+' · '+below(15);
-   const action=hot?(focus===3?w[16]:w[15]):w[15];
-   rect(42,y,756,84,stop?'#F9EDEE':'#F9F3E7',10);
-   rect(42,y,145,84,ink,10);
-   t(114,y+52,27,w[13+j],white,750,'middle',129);
-   t(209,y+51,27,label,ink,700,'start',stop?308:335);
-   if(stop){
-     const x=hot&&focus===3?557:604;
-     s+='<g transform="translate('+x+' '+(y+42)+')">';
-     p('M-7 -17H7L17 -7V7L7 17H-7L-17 7V-7Z',red,0,red);line(-8,0,8,0,white,4);s+='</g>';
-     t(775,y+54,33,action,red,850,'end',775-x-28);
-   }else if(hot){
-     t(675,y+30,21,w[17],gray,650,'middle',211);
-     t(675,y+68,34,w[focus===1?18:19],'#923D0C',850,'middle',215);
-   }else if(cold===1)t(775,y+53,29,w[21],blue,800,'end',235);
-   else t(775,y+53,29,w[15],red,800,'end',207);
+ if(!showStops){
+   const rest=hot&&peak===1;
+   const summary=rest?w[13]+' · '+w[14]+'   '+w[17]+' '+w[18]:
+     cold===1?w[14]+' · '+w[20]+' / '+w[21]:
+     !hot&&peak?w[41]:w[hot?11:12];
+   const accentColor=hot?'#98400A':blue;
+   t(42,544,29,checklistTitles[l.lang],ink,800,'start',295);
+   t(798,543,21,summary,rest||cold===1?accentColor:gray,700,'end',440);
+   // Snow days prioritise icy paths, dry gloves and a warm break.
+   const today=!hot&&icons.includes('n')?
+     [TIPS.winter[0][2],TIPS.winter[0][0],TIPS.winter[0][1]]:m.tips;
+   const tips=localizeAdvice(today,l.lang);
+   const step=extra?70:82;
+   tips.slice(0,3).forEach((tip,i)=>{
+     const y=560+step*i;
+     rect(42,y,756,step-7,i%2?'#F6F8FA':hot?'#FFF6E9':'#EFF6FC',10);
+     const mid=y+(step-7)/2;
+     dot(80,mid,20,accentColor);
+     t(80,mid+8,23,i+1,white,800,'middle');
+     t(119,mid+8,25,tip,ink,650,'start',659);
+   });
+   if(extra)t(43,800,20,extra,gray,650,'start',752);
+ }else{
+   t(42,546,26,w[10],ink,800,'start',285);
+   t(797,545,21,w[hot?11:12],gray,600,'end',447);
+   const red='#8A2838';
+   const above=n=>n+'°C '+w[50], below=n=>'−'+n+'°C '+w[51];
+   const mid=ko?'35°C 이상 38°C 미만':'35°C ≤ T < 38°C';
+   const low='31~34°C';
+   const focus=peak;
+   for(let j=0;j<2;j++){
+     const y=566+j*96;
+     const stop=!j||indoorStop;
+     const label=hot?(focus===3?above(38):j?mid:above(35)):
+       !j?below(12):indoorStop?below(15):cold===1?w[20]:w[3];
+     const action=hot?(focus===3?w[16]:w[15]):w[15];
+     rect(42,y,756,84,stop?'#F9EDEE':'#F9F3E7',10);
+     rect(42,y,145,84,ink,10);
+     t(114,y+52,27,w[13+j],white,750,'middle',129);
+     t(209,y+51,27,label,ink,700,'start',stop?308:335);
+     if(stop){
+       const x=hot&&focus===3?557:604;
+       s+='<g transform="translate('+x+' '+(y+42)+')">';
+       p('M-7 -17H7L17 -7V7L7 17H-7L-17 7V-7Z',red,0,red);line(-8,0,8,0,white,4);s+='</g>';
+       t(775,y+54,33,action,red,850,'end',775-x-28);
+     }else if(hot){
+       t(675,y+30,21,w[17],gray,650,'middle',211);
+       t(675,y+68,34,w[19],'#923D0C',850,'middle',215);
+     }else if(cold===1)t(775,y+53,29,w[21],blue,800,'end',235);
+     else t(775,y+53,24,missing?w[26]:w[12],gray,700,'end',385);
+   }
+   const outdoor=ranges(slots.filter((_,i)=>levels[i]>=2).map(h=>h.hour));
+   const all=ranges(slots.filter((_,i)=>levels[i]===3).map(h=>h.hour));
+   const expected=(label,time,action)=>label+' · '+time+w[45]+' '+action+' '+w[56];
+   const notes=[expected(w[13],outdoor,w[15])];
+   if(all)notes.push(expected(w[14],all,w[15]));
+   if(hot&&levels.includes(1))notes.push(low+'   '+w[35]);
+   if(hot&&indoorStop&&levels.includes(2))notes.push(mid+'   '+w[36]);
+   if(extra)notes.push(extra);
+   notes.forEach((v,i)=>t(43,notes.length>2?763+i*57/notes.length:778+i*30,notes.length>2?17:21,v,gray,650,'start',752));
  }
- const outdoor=ranges(slots.filter((_,i)=>levels[i]>=2).map(h=>h.hour));
- const all=ranges(slots.filter((_,i)=>levels[i]===3).map(h=>h.hour));
- const expected=(label,time,action)=>label+' · '+time+w[45]+' '+action+' '+w[56];
- let notes=hot?rest.filter((_,i)=>i!==focus-1):!cold?[
-   w[38]+' · '+w[14]+'  '+w[20]+' / '+w[21],
-   w[40]+' · '+w[13]+'  '+below(12)+' '+w[15]+'   /   '+w[41]
- ]:[
-   outdoor?expected(w[13],outdoor,w[15]):w[12],
-   cold===2?(all?expected(w[14],all,w[15]):w[39]+' · '+below(15)+'  '+w[37]):w[38]+' · '+w[14]+'  '+w[20]+' / '+w[21]
- ];
- if(hot&&peak===3&&outdoor!==all)notes.push(expected(w[13],outdoor,w[15]));
- const extra=[notice.note,wind?w[53]:'',values.some(v=>!finite(v))?w[26]:'',levels.includes(-2)?(ko?'34°C 초과 35°C 미만은 관리자에게 기준 확인':w[26]):''].filter(Boolean).join(' · ');
- if(extra)notes.push(extra);
- notes.forEach((v,i)=>t(43,notes.length>2?763+i*57/notes.length:778+i*30,notes.length>2?17:21,v,gray,650,'start',752));
  line(42,824,798,824,ink,2);
  t(42,870,28,w[hot?27:28],ink,800,'start',335);
- t(798,868,24,caption,precip.length?blue:accent,750,'end',410);
+ t(798,868,24,forecast===caption?'06~19'+w[45]:caption,precip.length?blue:accent,750,'end',410);
  const valid=values.filter(finite),lo=Math.min(...valid),hi=Math.max(...valid);
  const X=i=>65+i*54.6,Y=v=>hi===lo?954:988-(v-lo)/(hi-lo)*69;
  levels.forEach((n,i)=>{if(n>0)rect(X(i)-27,886,54.7,119,n===3?'#F5DDDD':hot?n===2?'#FAEAD6':'#FBF5E5':'#E1ECFF')});
