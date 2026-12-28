@@ -83,6 +83,30 @@ const messages={
  ]
 };
 
+// SVG image viewers can substitute a wider font than the browser canvas.
+const tipWidth=644;
+function tipEm(text){
+ return Array.from(text).reduce((sum,c)=>sum+(/\s/u.test(c)?.42:/[a-z0-9.,]/i.test(c)?.78:1.06),0);
+}
+export function tipLayout(text,lang,step,measure){
+ const width=v=>Math.max(tipEm(v),measure(v,25,650)*1.06/25);
+ const units=width(text);
+ if(units*25<=tipWidth)return {lines:[text],size:25};
+ const parts=Array.from(new Intl.Segmenter(lang,{granularity:'word'}).segment(text));
+ const breaks=parts.filter(({index})=>index>0 && !/^[.,!?。，။]/u.test(text.slice(index)) &&
+   (lang==='zh'||lang==='my'||/\s/u.test(text[index-1])));
+ let split=null,best=Infinity;
+ for(const {index} of breaks){
+   const left=text.slice(0,index).trim(),right=text.slice(index).trim();
+   if(!left||!right)continue;
+   const score=Math.max(tipEm(left),tipEm(right));
+   if(score<best){best=score;split=[left,right];}
+ }
+ const lines=split||[text];
+ const maxSize=step===70?21:23;
+ return {lines,size:Math.min(maxSize,tipWidth/Math.max(...lines.map(width)))};
+}
+
 export function drawSitePoster(m,site,l,options,notice,dateLabel){
  const ad=options.advisory;
  const {hot,labels,cold,slots,values,levels,peak,span,icons,sky}=sitePlan(m,ad);
@@ -177,7 +201,11 @@ if(precip.length)for(let j=0;j<46;j++){let x=445+j*113%390,y=182+j*67%153;if(sky
    // Snow days prioritise icy paths, dry gloves and a warm break.
    const today=!hot&&icons.includes('n')?
      [TIPS.winter[0][2],TIPS.winter[0][0],TIPS.winter[0][1]]:m.tips;
-   const tips=localizeAdvice(today,l.lang);
+   const tips=ko&&!hot&&icons.includes('n')?[
+     '그늘진 통로와 계단의 살얼음을 확인하세요.',
+     '젖은 장갑은 마른 장갑으로 갈아 끼우세요.',
+     '따뜻한 물과 몸을 녹일 휴게실을 확인하세요.'
+   ]:localizeAdvice(today,l.lang);
    const step=extra?70:82;
    tips.slice(0,3).forEach((tip,i)=>{
      const y=560+step*i;
@@ -185,7 +213,11 @@ if(precip.length)for(let j=0;j<46;j++){let x=445+j*113%390,y=182+j*67%153;if(sky
      const mid=y+(step-7)/2;
      dot(80,mid,20,accentColor);
      t(80,mid+8,23,i+1,white,800,'middle');
-     t(119,mid+8,25,tip,ink,650,'start',659);
+     const {lines,size}=tipLayout(tip,l.lang,step,measure);
+     lines.forEach((line,n)=>{
+       const baseline=mid+size*0.33+(n-(lines.length-1)/2)*size*1.32;
+       t(119,baseline,size,line,ink,650,'start',tipWidth);
+     });
    });
    if(extra)t(43,800,20,extra,gray,650,'start',752);
  }else{

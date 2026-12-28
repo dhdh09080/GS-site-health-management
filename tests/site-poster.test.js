@@ -76,3 +76,30 @@ test('only affected areas get stop symbols',()=>{
    assert.equal((svg.match(/M-7 -17H7/g)||[]).length,count);
  }
 });
+
+import {tipLayout} from '../src/lib/site-poster.js';
+import {ALL_ADVICE} from '../src/lib/weather-advice.js';
+import {localizeAdvice} from '../src/lib/weather-poster-i18n.js';
+
+test('all tip catalogs allow at most two lines, with room for fallback fonts',()=>{
+ for(const lang of ['ko','zh','ru','my']){
+  for(const tip of localizeAdvice(ALL_ADVICE,lang)){
+   for(const step of [70,82]){
+    const {lines,size}=tipLayout(tip,lang,step,()=>0);
+    assert.ok(lines.length<=2 && size>0);
+    assert.equal(lines.join('').replace(/\s/g,''),tip.replace(/\s/g,''));
+    for(const line of lines) {
+     const width=Array.from(line).reduce((n,c)=>n+(/\s/.test(c)?.38:/[a-z0-9.,]/i.test(c)?.75:1),0);
+     assert.ok(width*size<=645);
+    }
+   }
+  }
+ }
+});
+test('long snow tip wraps even if the canvas underestimates Korean glyphs',()=>{
+ const layout=tipLayout('그늘진 통로나 계단은 얼어 있을 수 있으니 발밑부터 살펴주세요.','ko',82,()=>0);
+ assert.equal(layout.lines.length,2);
+ const svg=buildHealthPosterSvg(forecast(false,Array(14).fill(-1)),site);
+ assert.match(svg,/살얼음을 확인하세요/);
+ assert.doesNotMatch(svg,/작업 중지/);
+});
