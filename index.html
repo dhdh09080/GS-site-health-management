@@ -1059,52 +1059,17 @@
 <!-- ═══ 날씨 ═══ -->
 <div class="page" id="page-weather">
 <div class="page-header">
-<div>
-<div class="page-title">날씨</div>
-<div class="page-subtitle">
-                  현장 위치 기준 상세 예보 · 강수·바람·기온·습도 · 30일 달력
-                </div>
-</div>
-<div class="header-actions">
-<button class="btn btn-outline btn-sm" onclick="loadWeatherPage(true)">
-                  새로고침
-                </button>
-</div>
+  <div class="wx-heading"><div class="page-title">날씨</div><span id="wxSiteName"></span></div>
+  <div class="header-actions">
+    <button class="btn btn-outline btn-sm" onclick="loadWeatherPage(true)">새로고침</button>
+    <button class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="wxSettings" onclick="const p=document.getElementById('wxSettings');p.hidden=!p.hidden;this.setAttribute('aria-expanded',String(!p.hidden))">설정</button>
+  </div>
 </div>
 <div class="content-scroll">
-<div class="card wx-site-card" style="margin-bottom: 14px">
-<div class="wx-site-summary">
-<div class="wx-site-icon">📍</div>
-<div class="wx-site-copy">
-<div class="wx-site-kicker">날씨 예보 기준 현장</div>
-<div class="wx-site-name" id="wxSiteName">
-                      현장 위치를 확인하는 중...
-                    </div>
-<div class="wx-site-address" id="wxSiteAddress"></div>
-</div>
-<button class="btn btn-outline btn-sm" onclick="openSiteLocationSettings()">
-                    현장 주소 설정
-                  </button>
-</div>
-<div class="wx-location-warning" id="wxLocationWarning" style="display: none">
-                  현장 주소와 좌표를 먼저 설정해야 이 현장 기준 포스터를 만들 수
-                  있습니다.
-                  <button class="btn btn-primary btn-sm" onclick="openSiteLocationSettings()">
-                    주소 설정하기
-                  </button>
-</div>
-</div>
-<div class="wx-view-tabs" role="tablist" aria-label="날씨 보기"><button type="button" id="wxView-poster" role="tab" aria-controls="wxPanel-poster" aria-selected="true" tabindex="0" onclick="setWeatherView('poster')" onkeydown="weatherViewKeydown(event)">건강관리 포스터</button><button type="button" id="wxView-hourly" role="tab" aria-controls="wxPanel-hourly" aria-selected="false" tabindex="-1" onclick="setWeatherView('hourly')" onkeydown="weatherViewKeydown(event)">시간별 그래프</button><button type="button" id="wxView-forecast" role="tab" aria-controls="wxPanel-forecast" aria-selected="false" tabindex="-1" onclick="setWeatherView('forecast')" onkeydown="weatherViewKeydown(event)">상세 예보</button><button type="button" id="wxView-observations" role="tab" aria-controls="wxPanel-observations" aria-selected="false" tabindex="-1" onclick="setWeatherView('observations')" onkeydown="weatherViewKeydown(event)">현재 관측</button><button type="button" id="wxView-advisories" role="tab" aria-controls="wxPanel-advisories" aria-selected="false" tabindex="-1" onclick="setWeatherView('advisories')" onkeydown="weatherViewKeydown(event)">기상특보</button><button type="button" id="wxView-archive" role="tab" aria-controls="wxPanel-archive" aria-selected="false" tabindex="-1" onclick="setWeatherView('archive')" onkeydown="weatherViewKeydown(event)">보관함</button></div>
-<div id="wxPanel-poster" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-poster" tabindex="0"><div class="card" style="margin-bottom: 14px">
-<div class="dash-section-header">
-<div class="dash-section-title">오늘의 건강관리 포스터</div>
-<button class="btn btn-outline btn-sm" onclick="printWxSitePoster()">A4 인쇄</button>
-<button class="btn btn-primary btn-sm" id="wxDownloadPosterBtn" onclick="downloadWxSitePoster()" style="display: none">
-                    PNG 저장
-                  </button>
-</div>
-<div class="wx-season-control"><label for="wxSeasonMode">건강관리 주제</label><select id="wxSeasonMode" onchange="setWxSeasonMode(this.value)"><option value="auto">계절·날씨에 맞게 자동</option><option value="summer">혹서기 건강관리</option><option value="transition">환절기 건강관리</option><option value="winter">동절기 건강관리</option></select><label for="wxPosterLanguage">포스터 언어</label><select id="wxPosterLanguage" onchange="setWxPosterLanguage(this.value)"><option value="ko">한국어</option><option value="zh">中文 · 중국어</option><option value="my">မြန်မာ · 미얀마어</option><option value="ru">Русский · 러시아어</option></select><span>안내 문구는 매일 바뀝니다.</span></div>
-<details id="posterDelivery" class="wx-delivery">
+<section id="wxSettings" class="card" hidden>
+  <div class="wx-settings-row"><span id="wxSiteAddress"></span><button class="btn btn-outline btn-sm" onclick="openSiteLocationSettings()">현장 주소 설정</button></div>
+  <div class="wx-season-control"><label for="wxSeasonMode">건강관리 주제</label><select id="wxSeasonMode" onchange="setWxSeasonMode(this.value)"><option value="auto">계절·날씨에 맞게 자동</option><option value="summer">혹서기 건강관리</option><option value="transition">환절기 건강관리</option><option value="winter">동절기 건강관리</option></select><span>오늘의 포스터에만 적용됩니다.</span></div>
+  <details id="posterDelivery" class="wx-delivery">
 <summary>포스터 자동 발송 설정</summary>
 <label>수신 채널 <select class="form-input" data-delivery="channel"><option value="telegram" data-delivery="telegram">텔레그램 · 현장 공용</option><option value="kakao">카카오톡 · 나와의 채팅</option></select></label>
 <button type="button" class="btn btn-outline" data-action="state" data-delivery="refresh">연결 상태 새로고침</button>
@@ -1119,65 +1084,64 @@
 <button type="button" class="btn btn-outline" data-action="test" data-delivery="test">테스트 이미지 보내기</button>
 <button type="button" class="btn btn-outline" data-action="disconnect" data-delivery="disconnect">연결 해제</button></div>
 <p data-delivery="last"></p></div></fieldset><p role="status" data-delivery="feedback"></p></details>
-<div id="wxLatestPoster" style="text-align: center">
-<div class="mp-empty">불러오는 중...</div>
+
+</section>
+<div class="wx-location-warning" id="wxLocationWarning" style="display:none">날씨를 보려면 현장 주소와 좌표를 설정하세요.<button class="btn btn-primary btn-sm" onclick="openSiteLocationSettings()">주소 설정</button></div>
+<div class="wx-view-tabs" role="tablist" aria-label="날씨 보기">
+<button type="button" id="wxView-poster" role="tab" aria-controls="wxPanel-poster" aria-selected="true" tabindex="0" onclick="setWeatherView('poster')" onkeydown="weatherViewKeydown(event)">오늘의 날씨</button><button type="button" id="wxView-forecast" role="tab" aria-controls="wxPanel-forecast" aria-selected="false" tabindex="-1" onclick="setWeatherView('forecast')" onkeydown="weatherViewKeydown(event)">상세 예보</button><button type="button" id="wxView-archive" role="tab" aria-controls="wxPanel-archive" aria-selected="false" tabindex="-1" onclick="setWeatherView('archive')" onkeydown="weatherViewKeydown(event)">포스터 보관함</button>
 </div>
+<details id="wxNotice">
+  <summary><span id="wxBrief" aria-live="polite">기상특보 확인 중…</span><span>전국 특보 보기</span></summary>
+  <div id="wxAdvisoryBody"></div>
+  <a href="https://www.weather.go.kr/w/special-report/overall.do" target="_blank" rel="noopener noreferrer">기상청 원문 ↗</a>
+</details>
+<div id="wxPanel-poster" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-poster" tabindex="0">
+  <div class="wx-dashboard">
+    <section class="card wx-summary"><div id="wxNow">주변 관측소 확인 중…</div><div id="wxMetrics"></div></section>
+    <section class="card wx-share">
+      <div class="wx-row"><h2>건강관리 포스터</h2><span id="wxPosterDate"></span></div>
+      <div class="wx-langs" role="group" aria-label="포스터 언어"><button type="button" data-wx-lang="ko" aria-pressed="true" onclick="setWxPosterLanguage('ko')">한국어</button><button type="button" data-wx-lang="zh" aria-pressed="false" onclick="setWxPosterLanguage('zh')">중국어</button><button type="button" data-wx-lang="my" aria-pressed="false" onclick="setWxPosterLanguage('my')">미얀마어</button><button type="button" data-wx-lang="ru" aria-pressed="false" onclick="setWxPosterLanguage('ru')">러시아어</button></div>
+      <div class="wx-tools" id="wxActions" hidden>
+        <button class="btn btn-primary" onclick="copyTodayPoster(this)">이미지 복사</button>
+        <button class="btn btn-outline" id="wxDownloadPosterBtn" onclick="downloadWxSitePoster()">PNG 저장</button>
+        <button class="btn btn-outline" onclick="printWxSitePoster()">A4 인쇄</button>
+      </div>
+      <div id="wxLatestPoster"><div class="mp-empty">불러오는 중…</div></div>
+    </section>
+    <section class="card" id="wxHourlyCard"><div id="wxTodayBody"></div></section>
+  </div>
 </div>
-</div>
-<div id="wxPanel-hourly" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-hourly" tabindex="0" hidden><div class="card" id="wxHourlyCard" style="margin-bottom: 14px">
-<div class="dash-section-header">
-<div class="dash-section-title">
-                    시간별 기온 · 체감온도 · 풍속
-                  </div>
-</div>
-<div id="wxTodayBody">
-<div class="mp-empty">불러오는 중...</div>
-</div>
-</div>
-</div>
-<div id="wxPanel-forecast" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-forecast" tabindex="0" hidden><section class="card" style="margin-bottom:14px" aria-labelledby="wxDetailTitle">
+<div id="wxPanel-forecast" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-forecast" tabindex="0" hidden>
+  <details class="card wx-observed" open><summary>현재 관측 · 주변 관측소</summary>
+    <p class="wx-detail-note">기상청 AWS·ASOS 관측값으로 현장 실측값과 다를 수 있습니다.</p>
+    <div id="wxObservationBody" aria-live="polite"></div>
+  </details>
+  <section class="card" style="margin-bottom:14px" aria-labelledby="wxDetailTitle">
 <div class="gs-section-head"><div><h2 id="wxDetailTitle">현장 상세 날씨</h2></div><a class="btn btn-outline btn-sm" href="https://www.weather.go.kr/w/index.do" target="_blank" rel="noopener noreferrer">기상청 날씨누리 ↗</a></div>
 <p class="wx-detail-note">앞으로 30일을 살펴보세요. 기상청 단기예보와 Open-Meteo 보조 예보(최대 16일)를 구분해 표시합니다. 1개월 전망은 주별 기온·강수 경향으로, 30일 전체의 날짜별 상세 수치는 제공되지 않습니다.</p>
 <div id="wxDetailBody" aria-busy="false"><p class="wx-detail-message">상세 예보를 불러오는 중입니다…</p></div>
 </section>
 </div>
-<div id="wxPanel-observations" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-observations" tabindex="0" hidden><section class="card" style="margin-bottom:14px" aria-labelledby="wxObservationTitle">
-<div class="gs-section-head"><div><h2 id="wxObservationTitle">주변 관측소의 실제 날씨</h2></div></div>
-<p class="wx-detail-note">현장과 가까운 기상청 AWS·ASOS 관측소 자료입니다. 현장 직접 측정값과 차이가 있을 수 있습니다. 강수확률과 미래 날씨는 상세 예보 탭을 확인하세요.</p>
-<div id="wxObservationBody" aria-live="polite"><p class="wx-detail-message">관측자료를 불러오는 중입니다…</p></div>
-</section>
-</div>
-<div id="wxPanel-advisories" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-advisories" tabindex="0" hidden>
-<section class="card" aria-labelledby="wxAdvisoryTitle"><div class="gs-section-head"><h2 id="wxAdvisoryTitle">전국 기상특보 현황</h2><a class="btn btn-outline" href="https://www.weather.go.kr/w/special-report/overall.do" target="_blank" rel="noopener noreferrer">기상청 원문</a></div>
-<p class="wx-detail-note">특보에 기재된 지역에 현장이 포함되는지 확인하세요.</p><div id="wxAdvisoryBody" aria-live="polite"></div></section>
-</div>
-<div id="wxPanel-archive" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-archive" tabindex="0" hidden><section class="card wx-archive-details">
 
-<div style="margin-top: 14px">
-<div class="dash-section-header">
-<div class="dash-section-title">현장별 보관함</div>
-<div style="display: flex; gap: 6px">
-<button class="btn btn-primary btn-sm" id="wxTabForecast" onclick="wxSetTab('forecast')">
-                        예보 포스터
-                      </button>
-<button class="btn btn-secondary btn-sm" id="wxTabDaily" onclick="wxSetTab('daily')">
-                        실황 스냅샷
-                      </button>
+<div id="wxPanel-archive" class="wx-view-panel" role="tabpanel" aria-labelledby="wxView-archive" tabindex="0" hidden>
+  <div class="wx-row wx-archive-head"><div class="wx-switch">
+    <button class="btn btn-sm" id="wxTabForecast" onclick="wxSetTab('forecast')">예보 포스터</button>
+    <button class="btn btn-sm" id="wxTabDaily" onclick="wxSetTab('daily')">실황 스냅샷</button></div>
+    <label class="form-note" id="wxLegacyLabel" hidden><input type="checkbox" id="wxLegacy" onchange="wxSetTab()"> 이전 자료 보기 · 성동자이리버뷰 공용 이미지</label>
+
+  </div>
+  <div id="wxArchiveNote" class="wx-detail-note" aria-live="polite"></div>
+  <div id="wxArchiveView" hidden>
+    <aside class="wx-dates"><label>저장 날짜 <select id="wxMonth" aria-label="저장 월"></select></label><div id="wxCalendar"></div><div id="wxDayList"></div></aside>
+    <section class="card wx-record">
+      <div class="wx-row"><h2 id="wxRecordTitle"></h2><span id="wxRecordStamp"></span></div>
+      <div class="wx-langs" role="group" aria-label="포스터 언어"><button type="button" data-wx-lang="ko" aria-pressed="true" onclick="setWxPosterLanguage('ko')">한국어</button><button type="button" data-wx-lang="zh" aria-pressed="false" onclick="setWxPosterLanguage('zh')">중국어</button><button type="button" data-wx-lang="my" aria-pressed="false" onclick="setWxPosterLanguage('my')">미얀마어</button><button type="button" data-wx-lang="ru" aria-pressed="false" onclick="setWxPosterLanguage('ru')">러시아어</button></div>
+      <div id="wxSelectedPoster"></div>
+    </section>
+  </div>
+  <div class="wx-grid" id="wxPosterGrid"></div>
 </div>
-</div>
-<div class="form-note" style="margin-bottom: 10px">
-                    매일 예보 06:00 · 실황 09:45, 14:45 (한국시간)<br>
-                    저장 당시의 자료입니다. 이후 예보와 특보는 달라질 수 있습니다.
-                  </div>
-<label class="form-note" id="wxLegacyLabel" hidden><input type="checkbox" id="wxLegacy" onchange="wxSetTab()"> 이전 자료 보기 · 성동자이리버뷰 공용 이미지</label>
-<div class="form-note" id="wxArchiveNote" aria-live="polite"></div>
-<div class="wx-grid" id="wxPosterGrid">
-<div class="mp-empty">불러오는 중...</div>
-</div>
-</div>
-</section></div>
-</div>
-</div>
+</div></div>
 <!-- ═══ 취약자 명단 ═══ -->
 <div class="page" id="page-vulnerable">
 <div class="page-header">
