@@ -10145,6 +10145,82 @@ function clearWxArchive(reset = true) {
   if (reset && document.getElementById('wxLegacy')) document.getElementById('wxLegacy').checked = false;
 }
 
+// Render the archived image itself, independent of today's forecast and active language.
+async function archivePosterPng(url, legacy) {
+  const image = new Image();
+  if (legacy) image.crossOrigin = 'anonymous';
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = legacy ? image.naturalWidth : A4_POSTER.exportWidth;
+  canvas.height = legacy ? image.naturalHeight : A4_POSTER.exportHeight;
+  try {
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png');
+    });
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
+function archivePosterCard(link, filename, legacy = false) {
+  const card = document.createElement('div');
+  card.style.minWidth = '0';
+  link.style.display = 'block';
+  link.firstElementChild.style.objectFit = 'contain';
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
+  const url = link.href;
+  const name = filename.replace(/[\\/:*?"<>|]/g, '_') + '.png';
+  const label = link.querySelector('.wx-poster-label').textContent;
+  function button(text, primary) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm ' + (primary ? 'btn-primary' : 'btn-secondary');
+    btn.style.cssText = 'flex:1 0 auto;padding:7px 6px;min-height:36px;font-size:12px;white-space:nowrap;justify-content:center';
+    btn.textContent = text;
+    btn.setAttribute('aria-label', label + ' ' + text);
+    actions.append(btn);
+    return btn;
+  }
+  const copy = button('이미지 복사', true);
+  copy.title = 'PNG 이미지 복사';
+  const save = button('PNG 저장', false);
+  async function exportPng(btn) {
+    const copying = btn === copy;
+    if (copying && (!navigator.clipboard?.write || !window.ClipboardItem ||
+        (ClipboardItem.supports && !ClipboardItem.supports('image/png')))) {
+      toast('이미지 복사를 지원하지 않는 브라우저입니다. PNG 저장을 이용하세요.', 'error');
+      return;
+    }
+    const original = btn.textContent;
+    copy.disabled = save.disabled = true;
+    btn.textContent = copying ? '복사 중…' : '저장 중…';
+    try {
+      const png = archivePosterPng(url, legacy);
+      if (copying) {
+        // Call write synchronously during the click, including on Safari.
+        png.catch(() => {}); // The browser may reject clipboard access before reading the blob.
+        await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
+        toast('이미지를 복사했습니다. 원하는 곳에 붙여넣으세요.');
+      } else {
+        downloadBlob(await png, name);
+      }
+    } catch {
+      toast(copying ? '복사하지 못했습니다. 클립보드 권한을 확인하거나 PNG 저장을 이용하세요.'
+        : 'PNG 저장에 실패했습니다. 포스터 원본을 확인하세요.', 'error');
+    } finally {
+      btn.textContent = original;
+      copy.disabled = save.disabled = false;
+    }
+  }
+  copy.addEventListener('click', () => exportPng(copy));
+  save.addEventListener('click', () => exportPng(save));
+  card.append(link, actions);
+  return card;
+}
+
 async function loadWxPosters() {
   clearWxArchive(false);
   const request = archiveRequest, id = currentWS?.id, kind = wxTab;
@@ -10199,7 +10275,8 @@ async function loadWxPosters() {
       link.rel='noopener noreferrer';
       link.innerHTML='<img loading="lazy" alt="건강관리 포스터"><div class="wx-poster-label">'+stamp+' 저장</div>';
       link.firstElementChild.src=url;
-      grid.append(link);
+      const date = payload.fc?.date || stamp.slice(0,10);
+      grid.append(archivePosterCard(link, `현장_날씨_${payload.name || currentWS.name || '현장'}_${date}_${lang}`));
     }
   } catch (e) {
     if (current()) grid.textContent = e.message;
@@ -10210,21 +10287,25 @@ function renderLegacyPosters(grid,list) {
       grid.innerHTML = '<div class="mp-empty">포스터가 없습니다</div>';
       return;
     }
-    grid.innerHTML = list
-      .map((f) => {
-        const m = f.name.match(/(\d{4})(\d{2})(\d{2})[_-]?(\d{2})?(\d{2})?/);
-        const label = m
-          ? `${m[1]}.${m[2]}.${m[3]}${m[4] ? ` ${m[4]}:${m[5] || '00'}` : ''}`
-          : f.name;
-        const downloadUrl = safeHttpUrl(f.download_url);
-        if (!downloadUrl) return '';
-        return `<a class="wx-poster" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener noreferrer">
-        <img src="${escapeHtml(downloadUrl)}" loading="lazy" alt="${escapeHtml(label)}">
-        <div class="wx-poster-label">${escapeHtml(label)}</div>
-      </a>`;
-      })
-      .join('');
-
+    grid.replaceChildren();
+    for (const f of list) {
+      const m = f.name.match(/(\d{4})(\d{2})(\d{2})[_-]?(\d{2})?(\d{2})?/);
+      const label = m
+        ? `${m[1]}.${m[2]}.${m[3]}${m[4] ? ` ${m[4]}:${m[5] || '00'}` : ''}`
+        : f.name;
+      const url = safeHttpUrl(f.download_url);
+      if (!url) continue;
+      const link = document.createElement('a');
+      link.className = 'wx-poster';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.innerHTML = '<img loading="lazy"><div class="wx-poster-label"></div>';
+      link.firstElementChild.alt = label;
+      link.firstElementChild.src = url;
+      link.lastElementChild.textContent = label;
+      grid.append(archivePosterCard(link, f.name.replace(/\.(png|jpe?g)$/i,''), true));
+    }
 }
 window.wxSetTab = function (t) {
   if (t==='daily' || t==='forecast') wxTab=t;
