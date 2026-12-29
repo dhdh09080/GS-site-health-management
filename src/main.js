@@ -1049,6 +1049,10 @@ function resetWorkspaceScopedState() {
   wxForecast = null;
   wxForecastPending = null;
   wxViewKey = '';
+  wxAlertTask=null; wxArchiveDay='';
+  wxEl('wxSettings').hidden=true;
+  document.querySelector('[aria-controls=wxSettings]').setAttribute('aria-expanded','false');
+  wxEl('wxNotice').open=false;
   wxViewLoaded.clear();
   ++wxPageRequest;
   ++wxPosterRenderRequest;
@@ -1881,7 +1885,7 @@ window.showPage = function (id) {
     initManpowerPage();
   }
   if (id === 'weather') {
-    loadWeatherPage();
+    window.setWeatherView('poster');
   }
   if (id === 'bp') {
     initBpPage();
@@ -9905,14 +9909,14 @@ function renderWxSiteSummary() {
   return ready;
 }
 
-async function fetchPosterAdvisory(site) {
+async function fetchPosterAdvisory(site, bulletin) {
   if (getDevPreviewPage()) {
     const issuedAt = kstDate() + 'T06:00:00+09:00';
     const result = {report:{issuedAt, active:'강풍주의보 : 서울특별시(서울동북권)'}};
     return {...siteAdvisory(result,site.address), example:true};
   }
   try {
-    const {result} = await invokeEdgeJson('site-weather', {action:'advisories'});
+    const {result} = await bulletin;
     return siteAdvisory(result,site.address);
   } catch {
     return {state:'unavailable'};
@@ -9939,18 +9943,39 @@ async function renderWxSitePoster(fc) {
   const tips = [...(notice.tip?[notice.tip]:[]),...localizeAdvice(model.tips,lang)].slice(0,3);
   document.getElementById('wxLatestPoster').innerHTML =
     `<div class="wx-mobile-health" ${illustrated?'hidden':''} lang="${lang}" style="${illustrated?'display:none!important;':''}font-family:'${l.font}',sans-serif"><h3>${escapeHtml(site.name || l.site)}</h3><p>${escapeHtml(posterDateTitle(model.date,lang))}</p>${advisoryHtml}${noticeNote}${model.alerts.map(a=>localizeAlert(a,lang)).map(a=>`<p style="color:${a.color}">${escapeHtml(a.label)} · ${escapeHtml(a.threshold)}</p>`).join('')}<div class="wx-mobile-health-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tiles}</div><p class="wx-detail-note">${escapeHtml(summary.period)}</p><h4>${escapeHtml(notice.tipsLabel)}</h4><ol>${tips.map(tip=>`<li>${escapeHtml(tip)}</li>`).join('')}</ol></div><a class="wx-poster-original" ${illustrated?'style="display:block!important"':''} href="${wxPosterObjectUrl}" target="_blank" rel="noopener" aria-label="포스터 원본 크게 보기"><img class="wx-site-poster" ${illustrated?'style="display:block!important;width:100%;height:auto;max-height:none"':''} src="${wxPosterObjectUrl}" alt="${escapeHtml(site.name || l.site)} · ${escapeHtml(posterDateTitle(model.date,lang))}" lang="${lang}"></a><p class="wx-detail-note"><a class="wx-poster-open-link" href="${wxPosterObjectUrl}" target="_blank" rel="noopener">포스터 원본 크게 보기 ↗</a> · PNG로 저장해 현장에 게시하거나 공유하세요.</p>`;
-  document.getElementById('wxDownloadPosterBtn').style.display = 'inline-flex';
+  wxEl('wxActions').hidden=false;
 }
-window.setWxPosterLanguage = async function(lang) {
-  wxPosterLanguage = posterLocale(lang).lang;
-  if (wxForecast) {
-    document.getElementById('wxDownloadPosterBtn').style.display = 'none';
-    wxPosterSvg = '';
-    try { await renderWxSitePoster(wxForecast); }
-    catch(error) { toast(error.message, 'error'); }
+async function refreshPoster(){
+  if(!wxForecast)return;
+  const fc=wxForecast, lang=wxPosterLanguage;
+  wxEl('wxActions').hidden=true;
+  wxPosterSvg='';
+  wxEl('wxLatestPoster').textContent='포스터를 준비하고 있습니다…';
+  try{await renderWxSitePoster(fc)}
+  catch(error){
+    if(fc===wxForecast&&lang===wxPosterLanguage)wxEl('wxLatestPoster').textContent=error.message;
   }
+}
+window.setWxPosterLanguage = function(lang) {
+  wxPosterLanguage=posterLocale(lang).lang;
+  document.querySelectorAll('[data-wx-lang]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.wxLang===wxPosterLanguage)));
+  if(wxWeatherView==='archive')renderSelectedArchive();
+  if(wxForecast)refreshPoster();
 };
-
+window.copyTodayPoster = async function(button){
+  if(!wxPosterSvg)return;
+  if(!navigator.clipboard?.write || !window.ClipboardItem || (ClipboardItem.supports&&!ClipboardItem.supports('image/png'))){
+    toast('이 브라우저에서는 PNG 저장을 이용하세요.','error');return;
+  }
+  button.disabled=true;
+  try{
+    const png=archivePosterPng(wxPosterObjectUrl,false);
+    png.catch(()=>{});
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+    toast('포스터를 복사했습니다.','success');
+  }catch{toast('복사 권한을 확인하거나 PNG 저장을 이용하세요.','error')}
+  finally{button.disabled=false}
+};
 window.printWxSitePoster = function () {
   if (!wxPosterSvg) { toast('포스터를 먼저 생성해주세요', 'error'); return; }
   openPrintWindow(`<!doctype html><html lang="${wxPosterLanguage}"><head><meta charset="utf-8"><title>현장 오늘의 날씨 · A4</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}body>svg{display:block;width:210mm;height:297mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${wxPosterSvg}</body></html>`);
@@ -10029,14 +10054,14 @@ async function loadDashWeather() {
 
 window.setWxSeasonMode = function (mode) {
   wxSeasonMode = ['auto', 'summer', 'transition', 'winter'].includes(mode) ? mode : 'auto';
-  if (wxForecast) renderWxSitePoster(wxForecast).catch(error => toast(error.message, 'error'));
+  if (wxForecast) {wxEl('wxTodayBody').innerHTML=wxHourlyHtml(wxForecast);refreshPoster();}
 };
 
 window.setWeatherView = function (view) {
-  const views = ['poster', 'hourly', 'forecast', 'observations', 'advisories', 'archive'];
+  const views = ['poster','forecast','archive'];
   if (!views.includes(view)) return;
   wxWeatherView = view;
-  document.querySelector('#page-weather .wx-site-card').hidden = view === 'advisories';
+
   views.forEach(key => {
     const active = key === view;
     const button = document.getElementById('wxView-' + key);
@@ -10056,90 +10081,223 @@ window.weatherViewKeydown = function (event) {
   tabs[next].click();
 };
 
-window.loadWeatherPage = async function (force) {
-  const key = `${JSON.stringify([currentWS?.id,currentWS?.name,currentWS?.address,currentWS?.latitude,currentWS?.longitude])}:${kstDate()}`;
+const wxEl = id => document.getElementById(id);
+let wxLastAlert=null, wxAlertUntil = 0, wxAlertTask = null, wxObsUntil = 0;
+function showWxNotice(ad) {
+  const notice = posterNotice(ad);
+  const box = wxEl('wxNotice');
+  box.dataset.state = ad.state;
+  wxEl('wxBrief').textContent = notice.title
+    ? [notice.title, notice.time, notice.action, notice.note].filter(Boolean).join(' · ')
+    : notice.note || '현장에 해당하는 특보가 확인되지 않았습니다.';
+}
+function updateWxAlerts(options) {
+  if (wxAlertTask) return wxAlertTask;
+  const request = wxPageRequest;
+  const site = {...currentWS};
+  const bulletin = options.preview ? null : invokeEdgeJson('site-weather',{action:'advisories'});
+  // The banner, the full bulletin and today's poster use the same response.
+  loadWeatherAdvisories({...options,invoke:()=>bulletin});
+  wxAlertTask = fetchPosterAdvisory(site, bulletin).then(ad => {
+    if (request !== wxPageRequest) return ad;
+    wxLastAlert=ad;
+    showWxNotice(ad);
+    wxAlertUntil = Date.now() + (ad.state==='unavailable'?60000:300000);
+    if (wxForecast && (Date.now()>=wxForecast.advisoryRefreshAt || JSON.stringify(ad)!==JSON.stringify(wxForecast.advisory))) {
+      wxViewLoaded.delete('poster');
+      wxForecastPending = null;
+      wxForecast = null;
+      wxPosterSvg = '';
+      wxEl('wxActions').hidden = true;
+      wxEl('wxLatestPoster').replaceChildren();
+    }
+    return ad;
+  }).finally(()=>{ if(request===wxPageRequest) wxAlertTask=null; });
+  return wxAlertTask;
+}
+function showObservation(result) {
+  const root = wxEl('wxNow');
+  const obs = result?.observations?.filter(o=>Number.isFinite(o.temp))
+    .sort((a,b)=>Number(!!a.stale)-Number(!!b.stale)||(a.station.distanceKm??Infinity)-(b.station.distanceKm??Infinity))[0];
+  if (!obs) { root.textContent='주변 관측값 미제공 · 상세 예보에서 확인하세요.'; return; }
+  const time = new Date(obs.observedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  root.innerHTML = '<div><span>'+escapeHtml(obs.stale?'지연된 관측':'주변 관측 기온')+'</span><strong>'+obs.temp+'°C</strong></div>'+
+    '<div><b>'+escapeHtml(obs.station.name)+'</b><small>'+escapeHtml(time)+' 기준</small></div>';
+}
+function showWxMetrics(fc) {
+  const m = posterModel(fc);
+  const hot = m.season==='summer';
+  const values = [hot?['최고 체감',m.maxFeel]:['일 최저기온',m.dayLow],
+    [hot?'최저 기온':'최저 체감',hot?m.low:m.minFeel],['최고 기온',m.high],['최대 풍속',m.maxWind]];
+  wxEl('wxMetrics').innerHTML='<p>오늘 예보 · 작업 시간 06~19시'+(hot?'':' / 일 최저기온 00~24시')+'</p><div>'+
+    values.map(([label,value],i)=>'<div><span>'+label+'</span><b>'+(Number.isFinite(value)?Number(value.toFixed(1))+(i===3?' m/s':'°C'):'—')+'</b></div>').join('')+'</div>';
+  wxEl('wxPosterDate').textContent = fc.date;
+}
+window.loadWeatherPage = async function (force=false) {
+  const key = JSON.stringify([currentWS?.id,currentWS?.name,currentWS?.address,currentWS?.latitude,currentWS?.longitude])+':'+kstDate();
   if (force || key !== wxViewKey) {
-    wxViewKey = key;
+    if (key !== wxViewKey) wxArchiveDay = '';
+    wxViewKey=key;
     ++wxPosterRenderRequest;
     ++wxPageRequest;
     wxViewLoaded.clear();
-    wxForecast = null;
-    wxForecastPending = null;
+    wxForecast=wxForecastPending=wxAlertTask=null;
+    wxAlertUntil=wxObsUntil=0;
     clearWxArchive();
-    wxPosterCache = {};
-    wxPosterSvg = '';
-    document.getElementById('wxDownloadPosterBtn').style.display = 'none';
+    wxPosterCache={};
+    wxPosterSvg='';
+    if (wxPosterObjectUrl) URL.revokeObjectURL(wxPosterObjectUrl);
+    wxPosterObjectUrl='';
+    wxEl('wxActions').hidden=true;
+    for(const name of ['wxMetrics','wxPosterDate','wxLatestPoster','wxTodayBody','wxDetailBody','wxObservationBody','wxNow']) wxEl(name).replaceChildren();
+    wxEl('wxBrief').textContent='기상특보 확인 중…';
+    wxEl('wxNotice').dataset.state='pending';
   }
-  const ready = renderWxSiteSummary();
-  const view = wxWeatherView;
-  const posterDue = view === 'poster' && wxForecast && Date.now() >= wxForecast.advisoryRefreshAt;
-  if (view !== 'archive' && wxViewLoaded.has(view) && !posterDue) return;
-  if (posterDue) {
-    wxForecastPending = null;
-    wxForecast = null;
-    wxPosterSvg = '';
-    document.getElementById('wxDownloadPosterBtn').style.display = 'none';
-    wxViewLoaded.delete('poster');
-    wxViewLoaded.delete('hourly');
+  const ready=renderWxSiteSummary(),view=wxWeatherView,request=wxPageRequest;
+  const options={workspace:{...currentWS},invoke:invokeEdgeJson,preview:!!getDevPreviewPage(),weatherIcon:gsWeatherIcon,weatherLabel:gsWeatherLabel};
+  const alerts=Date.now()>=wxAlertUntil ? updateWxAlerts(options) : Promise.resolve(wxLastAlert);
+  if(view==='archive')return loadWxPosters();
+  if(Date.now()>=wxObsUntil){
+    wxObsUntil=Date.now()+300000;
+    wxEl('wxNow').textContent='주변 관측소 확인 중…';
+    loadWeatherObservations(options).then(result=>{if(request===wxPageRequest && result!==null)showObservation(result)});
   }
-  const options = { workspace: currentWS, invoke: invokeEdgeJson, preview: !!getDevPreviewPage(), weatherIcon: gsWeatherIcon, weatherLabel: gsWeatherLabel };
-  if (view === 'advisories') { await loadWeatherAdvisories(options); return; }
-  if (view === 'forecast') { await loadWeatherDetail(options); if (key === wxViewKey) wxViewLoaded.add(view); return; }
-  if (view === 'observations') { await loadWeatherObservations(options); if (key === wxViewKey) wxViewLoaded.add(view); return; }
-  if (view === 'archive') { await loadWxPosters(); if (key === wxViewKey) wxViewLoaded.add(view); return; }
-  const token = ++wxPageRequest;
-  const latest = document.getElementById('wxLatestPoster');
-  const el = document.getElementById('wxTodayBody');
-  if (!ready) {
-    latest.innerHTML = '<div class="mp-empty">현장 주소를 설정하면 오늘의 건강관리 포스터가 생성됩니다.</div>';
-    el.innerHTML = '<div class="mp-empty">현장 주소를 설정하면 시간별 기온·체감온도·풍속을 볼 수 있습니다.</div>';
+  if(view==='forecast'){
+    if(!wxViewLoaded.has(view)){
+      wxViewLoaded.add(view);
+      await loadWeatherDetail(options);
+    }
     return;
   }
-  if (!wxForecast) {
-    latest.innerHTML = '<div class="mp-empty" role="status">오늘의 건강관리 포스터를 준비하고 있습니다…</div>';
-    el.innerHTML = '<div class="mp-empty" role="status">시간별 그래프를 준비하고 있습니다…</div>';
+  const latest=wxEl('wxLatestPoster'), el=wxEl('wxTodayBody');
+  if(!ready){
+    latest.textContent='현장 주소를 설정하면 포스터가 생성됩니다.';
+    el.textContent='현장 위치가 필요합니다.';
+    return;
   }
-  try {
-    if (!wxForecastPending) {
-      const site = {...currentWS};
-      wxForecastPending = Promise.all([wxForecast || fetchWxForecast(site), fetchPosterAdvisory(site)])
-        .then(([forecast, advisory]) => ({...forecast, advisory,
-          advisoryRefreshAt: Date.now() + (advisory.state === 'unavailable' ? 60000 : 300000)}));
-    }
-    const forecast = await wxForecastPending;
-    if (key !== wxViewKey || token !== wxPageRequest) return;
-    wxForecast = forecast;
-    await renderWxSitePoster(forecast);
-    if (key !== wxViewKey || token !== wxPageRequest) return;
-    el.innerHTML = wxHourlyHtml(forecast);
+  if(wxViewLoaded.has('poster')){
+    await alerts;
+    if(request!==wxPageRequest || wxViewLoaded.has('poster'))return;
+  }
+  if(!wxForecastPending){
+    latest.textContent='건강관리 포스터를 준비하고 있습니다…';
+    el.textContent='시간별 그래프를 준비하고 있습니다…';
+    wxForecastPending=Promise.all([fetchWxForecast({...currentWS}),alerts])
+      .then(([forecast,advisory])=>({...forecast,advisory,advisoryRefreshAt:wxAlertUntil}));
+  }
+  const pending=wxForecastPending;
+  try{
+    const forecast=await pending;
+    if(request!==wxPageRequest||pending!==wxForecastPending||wxViewLoaded.has('poster'))return;
+    wxForecast=forecast;
+    showWxMetrics(forecast);
+    el.innerHTML=wxHourlyHtml(forecast);
     wxViewLoaded.add('poster');
-    wxViewLoaded.add('hourly');
-  } catch (error) {
-    if (key !== wxViewKey || token !== wxPageRequest) return;
-    const message = `<div class="mp-empty">${escapeHtml(error.message)}<br><button class="btn btn-outline btn-sm" onclick="loadWeatherPage(true)">다시 시도</button></div>`;
-    latest.innerHTML = message;
-    el.innerHTML = message;
-    document.getElementById('wxDownloadPosterBtn').style.display = 'none';
-    wxForecastPending = null;
+    await refreshPoster();
+  }catch(error){
+    if(request!==wxPageRequest||pending!==wxForecastPending)return;
+    latest.innerHTML='<div class="mp-empty">'+escapeHtml(error.message)+'<br><button class="btn btn-outline" onclick="loadWeatherPage(true)">다시 시도</button></div>';
+    el.textContent='시간별 예보를 불러오지 못했습니다.';
+    wxForecastPending=null;
   }
 };
 
-// A screen left open overnight gets a new forecast and new daily health guidance.
 function refreshWeatherDate() {
-  if (document.hidden || !document.getElementById('page-weather')?.classList.contains('active')) return;
-  if (wxViewKey && !wxViewKey.endsWith(kstDate())) loadWeatherPage(true);
-  else if (wxWeatherView === 'poster' && Date.now() >= wxForecast?.advisoryRefreshAt) loadWeatherPage();
+  if(document.hidden || !wxEl('page-weather')?.classList.contains('active'))return;
+  if(wxViewKey&&!wxViewKey.endsWith(kstDate()))return loadWeatherPage(true);
+  if(Date.now()>=wxAlertUntil || (wxWeatherView!=='archive'&&Date.now()>=wxObsUntil)){
+    if(wxWeatherView==='archive')updateWxAlerts({preview:!!getDevPreviewPage()});
+    else loadWeatherPage();
+  }
 }
 setInterval(refreshWeatherDate, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshWeatherDate(); });
 
 const legacySite = '254e8bbe-b673-4438-b5f7-cae7a22db492';
 let archiveRequest = 0;
-const archiveUrls = new Set();
+let wxArchiveDay='', wxArchiveRows=[], wxSelectionVersion=0, wxSelectedUrl='';
+function clearSelection(){
+  ++wxSelectionVersion;
+  if(wxSelectedUrl) URL.revokeObjectURL(wxSelectedUrl);
+  wxSelectedUrl='';
+  wxEl('wxSelectedPoster').replaceChildren();
+}
+function buildWxDates(rows){
+  wxArchiveRows=rows.filter(r=>r.payload?.fc?.date && r.payload?.svg);
+  if(!wxArchiveRows.length){wxEl('wxPosterGrid').textContent='저장된 포스터가 없습니다.';return;}
+  const months=[...new Set(wxArchiveRows.map(r=>r.payload.fc.date.slice(0,7)))];
+  const month=wxEl('wxMonth');
+  month.replaceChildren(...months.map(v=>new Option(v.replace('-','년 ')+'월',v)));
+  month.onchange=()=>selectWxDay(wxArchiveRows.find(r=>r.payload.fc.date.startsWith(month.value)).payload.fc.date);
+  wxEl('wxArchiveView').hidden=false;
+  selectWxDay(wxArchiveRows.some(r=>r.payload.fc.date===wxArchiveDay)?wxArchiveDay:wxArchiveRows[0].payload.fc.date);
+}
+function selectWxDay(day){
+  wxArchiveDay=day;
+  const month=day.slice(0,7);
+  wxEl('wxMonth').value=month;
+  const list=wxArchiveRows.filter(r=>r.payload.fc.date.startsWith(month));
+  const dates=wxEl('wxDayList'),calendar=wxEl('wxCalendar');
+  dates.replaceChildren();
+  calendar.innerHTML='일월화수목금토'.split('').map(s=>'<span>'+s+'</span>').join('');
+  const [y,m]=month.split('-').map(Number);
+  const start=new Date(y,m-1,1).getDay(),end=new Date(y,m,0).getDate();
+  for(let i=0;i<start;i++)calendar.append(document.createElement('span'));
+  function option(root,date,text){
+    const b=document.createElement('button');
+    b.type='button';b.textContent=text;b.setAttribute('aria-pressed',String(date===day));
+    b.setAttribute('aria-label',date+' 포스터');
+    b.onclick=()=>{selectWxDay(date);root.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};
+    root.append(b);
+    return b;
+  }
+  for(let i=1;i<=end;i++){
+    const date=month+'-'+String(i).padStart(2,'0');
+    option(calendar,date,i).disabled=!list.some(r=>r.payload.fc.date===date);
+  }
+  for(const r of list){
+    const date=r.payload.fc.date,stamp=new Date(Date.parse(r.captured_at)+32400000).toISOString().slice(11,16);
+    const button=option(dates,date,Number(date.slice(-2))+'일 · '+stamp);
+    if(day===date){
+      wxEl('wxRecordTitle').textContent=Number(m)+'월 '+Number(date.slice(-2))+'일';
+      wxEl('wxRecordStamp').textContent=stamp+' 저장 · 한국 시간';
+      requestAnimationFrame(()=>{if(button.isConnected)dates.scrollLeft=Math.max(0,button.offsetLeft-dates.offsetLeft-10)});
+    }
+  }
+  renderSelectedArchive();
+}
+async function renderSelectedArchive(){
+  clearSelection();
+  const row=wxArchiveRows.find(r=>r.payload.fc.date===wxArchiveDay);
+  if(!row)return;
+  const {payload}=row,lang=wxPosterLanguage,token=wxSelectionVersion,root=wxEl('wxSelectedPoster');
+  root.textContent='포스터를 준비하고 있습니다…';
+  try{
+    const font=lang==='ko'?null:await loadPosterFont(lang);
+    if(token!==wxSelectionVersion)return;
+    const svg=lang==='ko'?payload.svg:buildHealthPosterSvg(payload.fc,payload,'auto',lang,{...font,advisory:payload.fc.advisory});
+    const link=document.createElement('a');
+    wxSelectedUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    link.href=wxSelectedUrl;link.className='wx-poster';link.target='_blank';link.rel='noopener noreferrer';
+    link.innerHTML='<img alt="저장된 포스터 확대"><div class="wx-poster-label"></div>';
+    link.firstElementChild.src=wxSelectedUrl;
+    link.lastElementChild.textContent=wxArchiveDay+' · 원본 크게 보기 ↗';
+    root.replaceChildren(archivePosterCard(link,'현장_날씨_'+(payload.name||currentWS.name)+'_'+wxArchiveDay+'_'+lang,false,svg,lang));
+  }catch{
+    if(token===wxSelectionVersion)root.textContent='포스터를 불러오지 못했습니다. 언어를 다시 선택하세요.';
+  }
+}
+
 function clearWxArchive(reset = true) {
   ++archiveRequest;
-  archiveUrls.forEach(url => URL.revokeObjectURL(url));
-  archiveUrls.clear();
+  clearSelection();
+  wxArchiveRows=[];
+  wxEl('wxArchiveView').hidden=true;
+  wxEl('wxRecordTitle').textContent='';
+  wxEl('wxRecordStamp').textContent='';
+  wxEl('wxCalendar').replaceChildren();
+  wxEl('wxDayList').replaceChildren();
+  wxEl('wxMonth').replaceChildren();
   document.getElementById('wxPosterGrid')?.replaceChildren();
   document.getElementById('wxArchiveNote')?.replaceChildren();
   if (reset && document.getElementById('wxLegacy')) document.getElementById('wxLegacy').checked = false;
@@ -10164,7 +10322,7 @@ async function archivePosterPng(url, legacy) {
   }
 }
 
-function archivePosterCard(link, filename, legacy = false) {
+function archivePosterCard(link, filename, legacy = false, svg='', lang='ko') {
   const card = document.createElement('div');
   card.style.minWidth = '0';
   link.style.display = 'block';
@@ -10217,7 +10375,11 @@ function archivePosterCard(link, filename, legacy = false) {
   }
   copy.addEventListener('click', () => exportPng(copy));
   save.addEventListener('click', () => exportPng(save));
-  card.append(link, actions);
+  if(svg){
+    const print=button('A4 인쇄',false);
+    print.onclick=()=>openPrintWindow(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>보관함 · A4</title><style>@page{size:A4 portrait;margin:0}body{margin:0}body>img{display:block;width:210mm;height:297mm}</style></head><body><img src="${escapeHtml(url)}"></body></html>`);
+    card.append(actions,link);
+  }else card.append(link,actions);
   return card;
 }
 
@@ -10252,31 +10414,16 @@ async function loadWxPosters() {
     if (error) throw Error('현장 자료를 불러오지 못했습니다. 다시 시도해주세요.');
     grid.replaceChildren();
     if (!rows.length) { grid.textContent='아직 저장된 자료가 없습니다.'; return; }
-    const lang = wxPosterLanguage;
-    const font = !daily && lang!=='ko' ? await loadPosterFont(lang) : null;
-    if (!current()) return;
-    note.textContent = daily ? '실황 · 펼치면 관측 시각과 수치를 볼 수 있습니다.' : '예보 · 자동 주제 · 건강관리 포스터 탭에서 언어를 선택할 수 있습니다.';
+    note.textContent = daily ? '09:45 · 14:45 관측 기록을 펼쳐 확인하세요.' : '매일 06:00 저장 · 최근 30건 · 저장 이후 예보와 특보는 달라질 수 있습니다.';
+    if(!daily){buildWxDates(rows);return}
     for (const {captured_at,payload} of rows) {
       const stamp = new Date(Date.parse(captured_at)+9*3600000).toISOString().slice(0,16).replace('T',' ');
-      if (daily) {
+      {
         const item = document.createElement('details');
         item.style.gridColumn='1 / -1';
         item.innerHTML='<summary style="cursor:pointer;padding:12px">'+stamp+' 실황 저장</summary>'+observationHtml(payload.obs);
         grid.append(item);
-        continue;
       }
-      const svg = lang==='ko' ? payload.svg : buildHealthPosterSvg(payload.fc,payload,'auto',lang,{...font,advisory:payload.fc.advisory});
-      const url = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
-      archiveUrls.add(url);
-      const link = document.createElement('a');
-      link.className='wx-poster';
-      link.href=url;
-      link.target='_blank';
-      link.rel='noopener noreferrer';
-      link.innerHTML='<img loading="lazy" alt="건강관리 포스터"><div class="wx-poster-label">'+stamp+' 저장</div>';
-      link.firstElementChild.src=url;
-      const date = payload.fc?.date || stamp.slice(0,10);
-      grid.append(archivePosterCard(link, `현장_날씨_${payload.name || currentWS.name || '현장'}_${date}_${lang}`));
     }
   } catch (e) {
     if (current()) grid.textContent = e.message;
