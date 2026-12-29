@@ -1,4 +1,4 @@
-import {TIPS} from './weather-advice.js';
+import {TIPS, WEATHER_TIPS, EXTRA_TIPS} from './weather-advice.js';
 import {localizeAdvice} from './weather-poster-i18n.js';
 
 const checklistTitles={
@@ -83,28 +83,56 @@ const messages={
  ]
 };
 
-// SVG image viewers can substitute a wider font than the browser canvas.
-const tipWidth=644;
-function tipEm(text){
- return Array.from(text).reduce((sum,c)=>sum+(/\s/u.test(c)?.42:/[a-z0-9.,]/i.test(c)?.78:1.06),0);
+// Keep short site copy separate from the shared translation keys.
+const shortTips=new Map();
+function addTips(keys,copy){
+ keys.forEach((key,i)=>shortTips.set(key,copy[i]));
 }
+addTips(TIPS.winter.flat(),[
+ '마른 장갑을 한 켤레 더 챙기세요.', '따뜻한 물과 몸을 녹일 휴게실을 확인하세요.', '그늘진 통로와 계단의 살얼음을 확인하세요.',
+ '옷은 여러 겹 입고 더우면 한 겹 벗으세요.', '쉴 때는 바람을 피해 실내로 들어가세요.', '작업 전 손발부터 천천히 풀어 주세요.',
+ '갈아 신을 양말을 한 켤레 더 챙기세요.', '손끝이 시리거나 무뎌지면 작업을 멈추고 알리세요.', '혼자 일하는 동료에게 수시로 연락하세요.',
+ '계단에 얼음이 있는지 살피고 천천히 내려가세요.', '휴게실에서 따뜻한 물을 마시며 쉬세요.', '난방기 옆에 장갑이나 옷을 널지 마세요.',
+ '목과 귀를 덮는 방한용품을 챙기세요.', '젖은 장갑은 마른 장갑으로 갈아 끼세요.', '젖은 옷은 갈아입고 실내에서 쉬세요.',
+ '바람을 피할 수 있는 곳에서 대기하세요.', '밖에 나갈 때는 겉옷을 입고 장갑을 끼세요.', '자재를 들기 전에 어깨와 허리를 풀어 주세요.',
+ '걸을 때는 주머니에서 손을 빼세요.', '쉴 때 장갑과 양말이 젖었는지 살펴보세요.', '동료가 추위에 떨면 함께 휴게실로 가세요.'
+]);
+addTips(TIPS.summer.flat(),[
+ '작업하는 곳 가까이에 물을 두세요.', '가까운 그늘에 쉴 자리를 정하세요.', '동료가 지쳐 보이면 함께 쉬세요.',
+ '작업 전 물병을 가득 채우세요.', '그늘이나 냉방이 되는 실내에서 쉬세요.', '어지러우면 작업을 멈추고 즉시 알리세요.',
+ '더운 시간에 힘든 작업이 몰리지 않게 조정하세요.', '땀 닦을 수건과 여벌 옷을 챙기세요.', '혼자 일하는 동료의 상태를 자주 확인하세요.',
+ '작업 중에도 물을 조금씩 자주 마시세요.', '휴게실 에어컨이 잘 나오는지 확인하세요.', '몸에 이상이 느껴지면 바로 알리세요.',
+ '오후에도 그늘이 드는 곳에서 쉬세요.', '땀에 젖은 옷은 갈아입으세요.', '새로 온 동료에게 식수대와 휴게실을 알려 주세요.',
+ '오전에 마실 물을 넉넉히 준비하세요.', '쉴 때는 그늘에서 몸을 식히세요.', '평소보다 힘이 들면 동료에게 알리세요.',
+ '마른 수건과 갈아입을 옷을 챙기세요.', '정해진 휴식 시간을 지키세요.', '얼굴이 붉거나 처진 동료가 있으면 바로 살피세요.'
+]);
+addTips(WEATHER_TIPS.wind,[
+ '강풍 시 고소작업 전 반장과 상의하세요.', '바람에 날릴 합판과 포장재를 고정하세요.', '자재가 흔들리면 가까이 가지 말고 알리세요.'
+]);
+addTips(WEATHER_TIPS.heat1,[
+ '작업장 가까이에 시원한 물을 두세요.', '휴식 시간이 되면 그늘로 이동하세요.', '목이 마르기 전부터 물을 자주 마시세요.'
+]);
+addTips(WEATHER_TIPS.heat2,[
+ '더운 시간대엔 힘든 작업을 분산하세요.', '더위에 지친 동료와 함께 그늘에서 쉬세요.', '갈아입을 옷과 시원한 물을 챙기세요.'
+]);
+addTips(WEATHER_TIPS.cold1,[
+ '여벌 장갑과 양말을 한 켤레씩 챙기세요.', '추울 때는 따뜻한 실내에서 쉬세요.', '찬바람이 들지 않게 방한복을 여미세요.'
+]);
+addTips(WEATHER_TIPS.cold2,[
+ '강추위에는 옥외작업 전 반장과 상의하세요.', '손발 감각이 둔해지면 즉시 작업을 멈추세요.', '밖에서 혼자 일하는 동료와 수시로 연락하세요.'
+]);
+addTips(EXTRA_TIPS,[
+ '작업장에도 마실 물을 준비하세요.', '젖은 장갑은 바로 갈아 끼세요.', '자재가 날릴 수 있는 곳은 피하세요.',
+ '일교차가 크니 벗기 편한 겉옷을 챙기세요.', '쉴 때는 바람이 잘 통하는 곳으로 가세요.'
+]);
+
+const tipWidth=644;
 export function tipLayout(text,lang,step,measure){
- const width=v=>Math.max(tipEm(v),measure(v,25,650)*1.06/25);
- const units=width(text);
- if(units*25<=tipWidth)return {lines:[text],size:25};
- const parts=Array.from(new Intl.Segmenter(lang,{granularity:'word'}).segment(text));
- const breaks=parts.filter(({index})=>index>0 && !/^[.,!?。，။]/u.test(text.slice(index)) &&
-   (lang==='zh'||lang==='my'||/\s/u.test(text[index-1])));
- let split=null,best=Infinity;
- for(const {index} of breaks){
-   const left=text.slice(0,index).trim(),right=text.slice(index).trim();
-   if(!left||!right)continue;
-   const score=Math.max(tipEm(left),tipEm(right));
-   if(score<best){best=score;split=[left,right];}
- }
- const lines=split||[text];
- const maxSize=step===70?21:23;
- return {lines,size:Math.min(maxSize,tipWidth/Math.max(...lines.map(width)))};
+ // Measure the whole sentence. Allow for font substitution in exported SVGs.
+ const measured=measure(text,25,650)/25;
+ const estimate=Array.from(text).reduce((sum,c)=>sum+(/\s/u.test(c)?.42:/[a-z0-9.,]/i.test(c)?.78:1.06),0);
+ const units=lang==='ko'||lang==='zh'||!measured?Math.max(estimate,measured*1.06):measured*1.08;
+ return {lines:[text],size:Math.min(25,tipWidth/units)};
 }
 
 export function drawSitePoster(m,site,l,options,notice,dateLabel){
@@ -202,11 +230,7 @@ if(precip.length)for(let j=0;j<46;j++){let x=445+j*113%390,y=182+j*67%153;if(sky
    // Snow days prioritise icy paths, dry gloves and a warm break.
    const today=!hot&&icons.includes('n')?
      [TIPS.winter[0][2],TIPS.winter[0][0],TIPS.winter[0][1]]:m.tips;
-   const tips=ko&&!hot&&icons.includes('n')?[
-     '그늘진 통로와 계단의 살얼음을 확인하세요.',
-     '젖은 장갑은 마른 장갑으로 갈아 끼우세요.',
-     '따뜻한 물과 몸을 녹일 휴게실을 확인하세요.'
-   ]:localizeAdvice(today,l.lang);
+   const tips=ko?today.map(tip=>shortTips.get(tip)??tip):localizeAdvice(today,l.lang);
    const step=extra?70:82;
    tips.slice(0,3).forEach((tip,i)=>{
      const y=560+step*i;
@@ -214,12 +238,8 @@ if(precip.length)for(let j=0;j<46;j++){let x=445+j*113%390,y=182+j*67%153;if(sky
      const mid=y+(step-7)/2;
      dot(80,mid,20,accentColor);
      t(80,mid+8,23,i+1,white,800,'middle');
-     let {lines,size}=tipLayout(tip,l.lang,step,measure);
-     if(my)size=Math.min(size,extra?15.5:18.5);
-     lines.forEach((line,n)=>{
-       const baseline=mid+size*(my ? .25 : .33)+(n-(lines.length-1)/2)*size*(my?1.87:1.32);
-       t(119,baseline,size,line,ink,650,'start',tipWidth);
-     });
+     const {size}=tipLayout(tip,l.lang,step,measure);
+     t(119,mid+size*(my ? .25 : .33),size,tip,ink,650,'start',tipWidth);
    });
    if(extra)t(43,800,20,extra,gray,650,'start',752);
  }else{
