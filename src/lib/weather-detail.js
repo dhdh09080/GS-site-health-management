@@ -46,7 +46,7 @@ function render() {
   const start = new Date(data.date + 'T00:00:00Z');
   const days = Array.from({length:range}, (_, i) => new Date(start.getTime() + i * 86400000).toISOString().slice(0,10));
   const dayMap = new Map(data.daily.map(d => [d.date, d]));
-  root.innerHTML = `<div class="wx-detail-toolbar"><div class="wx-range" role="group" aria-label="예보 표시 기간">${[7,16,30].map(n => `<button type="button" data-range="${n}" aria-pressed="${range === n}">${n === 30 ? '한 달' : n + '일'}</button>`).join('')}</div><small>조회 ${escape(new Date(data.issuedAt).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'}))} · 한국 시간</small></div>
+  root.innerHTML = `<div class="wx-detail-toolbar"><div class="wx-range" role="group" aria-label="예보 표시 기간">${[7,16,30].map(n => `<button type="button" data-range="${n}" aria-pressed="${range === n}">${n === 30 ? '한 달' : n + '일'}</button>`).join('')}</div><small>조회 ${data.issuedAt && Number.isFinite(new Date(data.issuedAt).getTime()) ? escape(new Date(data.issuedAt).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'})) : '시각 미제공'} · 한국 시간</small></div>
     ${(data.warnings || []).map(w => `<p class="wx-detail-note">${escape(w)}</p>`).join('')}
     <div class="wx-calendar" aria-label="날짜별 예보">${days.map(date => {
       const d = dayMap.get(date);
@@ -102,11 +102,12 @@ export async function loadWeatherObservations({ workspace, invoke, preview }) {
       {source:'기상청 AWS', station:{name:'AWS 관측소 예시',distanceKm:1.2},observedAt:new Date().toISOString(),temp:18,humidity:65,wind:2.4,gust:4.2,direction:180,rain60m:0,rainDay:1.5},
       {source:'기상청 ASOS', station:{name:'ASOS 관측소 예시',distanceKm:5.3},observedAt:new Date().toISOString(),temp:18.5,humidity:63,wind:2.8,gust:5.1,direction:190,rain60m:null,rainDay:1.2},
     ]} : (await invoke('site-weather', {action:'observations', latitude:workspace.latitude, longitude:workspace.longitude})).result;
-    if (token !== observationRequest) return;
+    if (token !== observationRequest) return null;
     if (!result || !Array.isArray(result.observations)) throw new Error('관측자료를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
     root.innerHTML = observationHtml(result);
+    return result;
   } catch (e) {
-    if (token !== observationRequest) return;
+    if (token !== observationRequest) return null;
     root.innerHTML = `<div class="wx-detail-message" role="alert">${escape(e.message)}<br><button type="button" class="btn btn-outline btn-sm" onclick="loadWeatherPage(true)">다시 시도</button></div>`;
   }
 }
