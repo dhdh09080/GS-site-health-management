@@ -74,3 +74,117 @@
   .wx-delivery>label,.wx-delivery [data-delivery=form]>label:has(input[type=time]) {display:grid;gap:4px}
   .wx-delivery .form-input {width:100%}
 }
+
+
+/* Site weather: keep frequent actions above the fold. */
+#page-weather [hidden]{display:none!important}
+#page-weather .content-scroll{width:100%;max-width:1480px;margin-inline:auto;min-width:0}
+#page-weather .page-header,.wx-heading,.wx-row,.wx-settings-row,.wx-switch,#wxNotice summary,#wxNow{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#page-weather .header-actions{display:flex;gap:6px;width:auto;flex-wrap:nowrap}
+#page-weather .page-header{padding-block:14px}
+#page-weather .page-header .btn{width:auto;white-space:nowrap;min-height:38px}
+.wx-heading{justify-content:flex-start;min-width:0;flex:1}
+#wxSiteName{font-size:14px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wxSettings{margin-bottom:14px}
+.wx-settings-row,.wx-row{flex-wrap:wrap}
+.wx-settings-row,.wx-row span{color:var(--text2);font-size:13px}
+#page-weather .wx-view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+#page-weather .wx-view-tabs button{min-height:44px;font-size:15px;padding:6px 2px;white-space:nowrap}
+#wxNotice{margin:8px 0 14px;border-radius:12px;color:var(--text2);font-size:13px;line-height:1.55}
+#wxNotice summary{cursor:pointer;padding:9px 12px;list-style:none}
+#wxNotice summary span:last-child{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#wxNotice[open] summary span:last-child{font-size:0}
+#wxNotice[open] summary span:last-child:after{content:"접기";font-size:13px}
+#wxNotice[open]{background:var(--surface);padding:8px 14px 16px}
+#wxNotice[open] summary{padding-inline:0}
+#wxNotice[data-state=active],#wxNotice[data-state=review],#wxNotice[data-state=unavailable]{background:#fff4dd;color:#774000;border:1px solid #f4d6a2}
+#wxNotice[data-state=active] #wxBrief{font-weight:750}
+.wx-dashboard{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(350px,1fr);gap:16px;align-items:start;grid-template-rows:auto 1fr}
+#page-weather .card,.wx-dashboard>*{min-width:0;max-width:100%;margin:0}
+#page-weather .wx-summary{padding:0;overflow:hidden}
+#wxNow{padding:20px 24px;background:linear-gradient(110deg,#e4efff,#f2f8ff);color:#184979;min-height:92px;font-size:14px}
+#wxNow>div:last-child{text-align:right}
+#wxNow small,#wxNow strong{display:block}
+#wxNow strong{font-size:36px;line-height:1.25;letter-spacing:-1.5px}
+#wxNow small{margin-top:5px;font-size:12px}
+#wxMetrics{padding:16px 8px 20px}
+#wxMetrics p{font-size:12px;color:var(--text2);margin:0 10px 14px}
+#wxMetrics>div,.wx-langs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+#wxMetrics>div>div+div{border-left:1px solid var(--border)}
+#wxMetrics span{font-size:12px;color:var(--text2)}
+#wxMetrics b{display:block;font-size:clamp(16px,1.5vw,22px);margin-top:4px;white-space:nowrap}
+#wxMetrics>div>div:first-child b{color:#155bbc}
+.wx-share{grid-column:2;grid-row:1 / span 2}
+.wx-row h2,.wx-observed summary{font-size:18px;font-weight:750;margin:0}
+.wx-langs{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:3px;margin:14px 0 10px}
+.wx-langs button,.wx-dates button{color:inherit;font:inherit;font-size:13px;border:0;background:transparent;border-radius:8px;min-height:40px;cursor:pointer}
+.wx-langs button{padding:2px;white-space:nowrap}
+.wx-langs [aria-pressed=true]{font-weight:700;color:#1559b9;background:white;box-shadow:0 1px 4px #24385021}
+.wx-tools,#wxSelectedPoster>div>div{display:grid!important;grid-template-columns:1.3fr 1fr 1fr;gap:6px;margin:0 0 14px}
+#page-weather .wx-tools button,#page-weather #wxSelectedPoster button{font-size:14px!important;padding:5px 3px!important;min-height:44px!important;justify-content:center;white-space:nowrap}
+#page-weather .wx-tools .btn-primary{background:#205bc5;color:white;border-color:#205bc5}
+#page-weather #wxSelectedPoster .btn-primary{background:#08796d;color:white;border-color:#08796d}
+#page-weather #wxLatestPoster .wx-poster-original{display:block}
+#page-weather #wxLatestPoster .wx-mobile-health{display:none}
+#wxHourlyCard .wx-chart-intro{margin-top:0}
+#wxHourlyCard .wx-chart-scroll svg{min-width:560px}
+#wxHourlyCard .wx-hourly-table th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+#page-weather .wx-observed{margin-bottom:16px}
+.wx-observed summary{cursor:pointer}
+.wx-archive-head{margin:10px 0}
+.wx-switch{gap:6px}
+#wxArchiveNote{margin:10px 0 16px}
+#wxArchiveView{display:grid;grid-template-columns:265px minmax(0,1fr);gap:16px;align-items:start}
+.wx-dates{background:#112f39;border-radius:16px;color:#fff;padding:18px;min-width:0}
+.wx-dates label{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.wx-dates select{width:auto;border:1px solid #57737c;border-radius:8px;background:#234751;color:#fff;padding:8px;font:inherit}
+#wxCalendar{display:grid;grid-template-columns:repeat(7,1fr);margin:20px 0 14px;text-align:center}
+#wxCalendar span{font-size:12px;color:#b0cbd0}
+#wxCalendar button{padding:0;min-height:34px}
+.wx-dates button:disabled{opacity:.38;cursor:default}
+.wx-dates button:enabled:hover{box-shadow:inset 0 0 0 1px #71deca}
+.wx-dates button[aria-pressed=true]{background:#80e4ce;color:#10343b;font-weight:750}
+#wxDayList{display:flex;flex-direction:column;position:relative;gap:6px;max-height:360px;overflow:auto;padding:4px}
+#wxDayList button{background:#21434d;flex:none;min-height:44px}
+#wxDayList button[aria-pressed=true]{background:#80e4ce}
+#page-weather #wxSelectedPoster .wx-poster{max-width:505px;margin:auto}
+#page-weather #wxSelectedPoster img{aspect-ratio:auto;height:auto;width:100%}
+#page-weather .wx-record{width:100%;max-width:820px;margin-inline:auto}
+#page-weather #wxPosterGrid details{min-width:0}
+@media(max-width:1050px){
+ .wx-dashboard{display:flex;flex-direction:column}
+ .wx-dashboard>*{width:100%}
+ #wxArchiveView{grid-template-columns:220px minmax(0,1fr)}
+ #page-weather #wxLatestPoster .wx-poster-original{max-width:470px}
+}
+@media(max-width:780px){
+ #page-weather .page-header{padding:10px 14px;flex-wrap:nowrap}
+ #page-weather .page-header:before{display:none}
+ #page-weather .content-scroll{padding:12px 12px 100px}
+ #page-weather .header-actions button{padding:6px 9px;font-size:12px}
+ .wx-heading{flex-direction:column;gap:3px;align-items:start}
+ #wxSiteName{font-size:12px;max-width:100%}
+ #page-weather .page-title{font-size:19px}
+ #page-weather .wx-view-tabs button{font-size:13px}
+ #wxArchiveView{display:block}
+ .wx-dates{padding:12px;margin-bottom:12px}
+ #wxCalendar{display:none}
+ #wxDayList{flex-direction:row;margin-top:8px}
+ #wxDayList button{padding:4px 14px}
+ #page-weather .wx-share,#page-weather .wx-record,#page-weather #wxHourlyCard{padding:13px}
+ .wx-dashboard{gap:12px}
+ .wx-row h2{font-size:16px}
+ .wx-row span{font-size:12px}
+ #wxNow{padding:12px 15px;min-height:70px;font-size:12px}
+ #wxNow strong{font-size:27px}
+ #wxMetrics{padding:10px 2px 12px}
+ #wxMetrics p{font-size:11px;margin-bottom:6px}
+ #wxMetrics span{font-size:11px}
+ #wxMetrics b{font-size:14px}
+ #wxNotice{font-size:12px;margin:4px 0 8px}
+ #wxNotice summary{padding:8px 3px}
+ #wxNotice:not([data-state=unmatched]) summary{padding-inline:9px}
+ .wx-langs{margin:10px 0}
+ .wx-langs button{font-size:12px}
+ #page-weather .wx-tools button,#page-weather #wxSelectedPoster button{font-size:13px!important}
+}
